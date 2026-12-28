@@ -73,6 +73,9 @@ class ProbeResult:
     mqtt_mapping: Optional[str] = None
     """``id`` of the MQTT mapping that responded successfully, or ``None``."""
 
+    mac_address: Optional[str] = None
+    """Device MAC address reported by the REST ``get_wifi_status`` action."""
+
     @property
     def has_rest(self) -> bool:
         """``True`` if a working REST mapping was found."""

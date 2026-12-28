@@ -249,7 +249,7 @@ async def test_run_probe_timeout():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_run_test_logic_summary():
+async def test_run_test_logic_summary(capsys):
     """Test the main test logic and result collection."""
     mock_rest_mapping = MagicMock()
     mock_rest_mapping.actions = ["get_status", "get_robot_id", "get_events", "get_wifi_status"]
@@ -287,6 +287,9 @@ async def test_run_test_logic_summary():
     assert results["mqtt"]["m1"]["actions"]["start_cleaning"] is True
     assert results["model"] == "M1"
     mock_rest_client.close.assert_called()
+    captured = capsys.readouterr()
+    assert "FW: v1" in captured.out
+    assert "MAC: mac" not in captured.out
 
 
 @pytest.mark.asyncio
@@ -542,7 +545,7 @@ async def test_run_test_logic_mode_map_non_docked_entry(capsys):
 
 @pytest.mark.asyncio
 async def test_run_test_logic_explore_action_success(capsys):
-    """When 'explore' is in mapping.actions and succeeds, the get_events elif evaluates False."""
+    """Explore succeeds when destructive test commands are enabled."""
     mock_rest_mapping = MagicMock()
     mock_rest_mapping.actions = ["explore"]
     mock_rest_mapping.mode_map = {}
@@ -555,9 +558,29 @@ async def test_run_test_logic_explore_action_success(capsys):
          patch("sharklocal.__main__.load_rest_mapping", return_value=mock_rest_mapping), \
          patch("sharklocal.__main__.RESTVacuumClient", return_value=mock_rest_client), \
          patch("sharklocal.__main__.list_mqtt_mappings", return_value=[]):
-        results = await run_test_logic("1.2.3.4")
+        results = await run_test_logic("1.2.3.4", test_commands=True)
 
     assert results["rest"]["r1"]["actions"]["explore"] is True
+
+
+@pytest.mark.asyncio
+async def test_run_test_logic_explore_action_skipped(capsys):
+    """Explore is skipped for non-destructive tests."""
+    mock_rest_mapping = MagicMock()
+    mock_rest_mapping.actions = ["explore"]
+    mock_rest_mapping.mode_map = {}
+
+    mock_rest_client = AsyncMock()
+
+    with patch("sharklocal.__main__.list_rest_mappings", return_value=["r1"]), \
+         patch("sharklocal.__main__.load_rest_mapping", return_value=mock_rest_mapping), \
+         patch("sharklocal.__main__.RESTVacuumClient", return_value=mock_rest_client), \
+         patch("sharklocal.__main__.list_mqtt_mappings", return_value=[]):
+        results = await run_test_logic("1.2.3.4", test_commands=False)
+
+    assert "explore" not in results["rest"]["r1"]["actions"]
+    mock_rest_client.call.assert_not_awaited()
+    assert "SKIPPED" in capsys.readouterr().out
 
 
 # ---------------------------------------------------------------------------
@@ -663,3 +686,50 @@ async def test_run_test_logic_load_mqtt_mapping_raises(capsys):
 
     # bad_mapping should not appear in results (exception was swallowed)
     assert "bad_mapping" not in results["mqtt"]
+
+
+# ---------------------------------------------------------------------------
+# run_test_logic — mac_address captured from get_wifi_status
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_run_test_logic_wifi_status_mac_address_captured(capsys):
+    """MAC address from get_wifi_status is stored in results and printed."""
+    mock_rest_mapping = MagicMock()
+    mock_rest_mapping.actions = ["get_wifi_status"]
+    mock_rest_mapping.mode_map = {}
+
+    mock_rest_client = AsyncMock()
+    mock_rest_client.call.return_value = DeviceInfo(
+        mac_address="AA:BB:CC:DD:EE:FF", rssi=-60
+    )
+
+    with patch("sharklocal.__main__.list_rest_mappings", return_value=["r1"]), \
+         patch("sharklocal.__main__.load_rest_mapping", return_value=mock_rest_mapping), \
+         patch("sharklocal.__main__.RESTVacuumClient", return_value=mock_rest_client), \
+         patch("sharklocal.__main__.list_mqtt_mappings", return_value=[]):
+        results = await run_test_logic("1.2.3.4")
+
+    assert results["mac_address"] == "AA:BB:CC:DD:EE:FF"
+    captured = capsys.readouterr()
+    assert "AA:BB:CC:DD:EE:FF" in captured.out
+
+
+@pytest.mark.asyncio
+async def test_run_test_logic_wifi_status_no_mac_not_stored(capsys):
+    """When get_wifi_status returns no MAC address, results stores None."""
+    mock_rest_mapping = MagicMock()
+    mock_rest_mapping.actions = ["get_wifi_status"]
+    mock_rest_mapping.mode_map = {}
+
+    mock_rest_client = AsyncMock()
+    mock_rest_client.call.return_value = DeviceInfo(rssi=-60)
+
+    with patch("sharklocal.__main__.list_rest_mappings", return_value=["r1"]), \
+         patch("sharklocal.__main__.load_rest_mapping", return_value=mock_rest_mapping), \
+         patch("sharklocal.__main__.RESTVacuumClient", return_value=mock_rest_client), \
+         patch("sharklocal.__main__.list_mqtt_mappings", return_value=[]):
+        results = await run_test_logic("1.2.3.4")
+
+    assert results["mac_address"] is None

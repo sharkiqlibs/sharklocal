@@ -202,14 +202,26 @@ class VacuumClient:
             self._mqtt = best_mqtt
             mqtt_id = best_mqtt.mapping.id
 
+        mac_address: Optional[str] = None
         if rest_id is not None:
             self.via = "REST"
+            if best_rest is not None and best_rest.supports("get_wifi_status"):
+                try:
+                    wifi_status = await best_rest.call("get_wifi_status")
+                    if isinstance(wifi_status, DeviceInfo):
+                        mac_address = wifi_status.mac_address
+                except SharklocalError:
+                    pass
         elif mqtt_id is not None:
             self.via = "MQTT"
         else:
             self.via = "NONE"
 
-        return ProbeResult(rest_mapping=rest_id, mqtt_mapping=mqtt_id)
+        return ProbeResult(
+            rest_mapping=rest_id,
+            mqtt_mapping=mqtt_id,
+            mac_address=mac_address,
+        )
 
     # ------------------------------------------------------------------
     # Real-time monitoring (MQTT only)
