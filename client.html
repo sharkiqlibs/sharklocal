@@ -436,8 +436,9 @@ works immediately without probing.</p>
     print(result.rest_mapping)   # e.g. "sharkiq_v1"
     status = await vacuum.get_status()
 </code></pre>
-<h2 id="args">Args</h2>
 <dl>
+<dt>Args</dt>
+<dt>-----=</dt>
 <dt><strong><code>host</code></strong></dt>
 <dd>IP address or hostname of the vacuum.</dd>
 <dt><strong><code>rest_mappings</code></strong></dt>
@@ -676,8 +677,9 @@ MQTT. Previously pinned transports are replaced if probe is called again.</p>
 <p>Call this during integration setup when multiple mapping candidates are
 configured. With a single mapping per transport the client works without
 calling probe.</p>
-<h2 id="returns">Returns</h2>
-<p>:class:<code>ProbeResult</code> with the <code>id</code> of each selected mapping, or
+<p>Returns
+-----=
+:class:<code>ProbeResult</code> with the <code>id</code> of each selected mapping, or
 <code>None</code> for a transport where no mapping succeeded.</p></div>
 </dd>
 <dt id="sharklocal.client.VacuumClient.start_cleaning"><code class="name flex">

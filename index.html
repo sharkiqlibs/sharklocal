@@ -176,15 +176,15 @@ await client.close()
 <div class="desc"><p>Load an MQTT mapping by name.</p>
 <p>Searches the built-in mappings directory first, then any additional
 paths provided in <em>search_paths</em>.</p>
-<h2 id="args">Args</h2>
 <dl>
+<dt>Args</dt>
+<dt>-----=</dt>
 <dt><strong><code>name</code></strong></dt>
 <dd>Mapping filename stem (e.g. <code>"sharkiq_v1"</code>).</dd>
 <dt><strong><code>search_paths</code></strong></dt>
 <dd>Optional list of additional directories to search.</dd>
-</dl>
-<h2 id="raises">Raises</h2>
-<dl>
+<dt>Raises</dt>
+<dt>-----=</dt>
 <dt><code><a title="sharklocal.MappingNotFoundError" href="#sharklocal.MappingNotFoundError">MappingNotFoundError</a></code></dt>
 <dd>If no matching YAML file is found.</dd>
 </dl></div>
@@ -227,15 +227,15 @@ paths provided in <em>search_paths</em>.</p>
 <div class="desc"><p>Load a REST mapping by name.</p>
 <p>Searches the built-in mappings directory first, then any additional
 paths provided in <em>search_paths</em>.</p>
-<h2 id="args">Args</h2>
 <dl>
+<dt>Args</dt>
+<dt>-----=</dt>
 <dt><strong><code>name</code></strong></dt>
 <dd>Mapping filename stem (e.g. <code>"sharkiq_v1"</code>).</dd>
 <dt><strong><code>search_paths</code></strong></dt>
 <dd>Optional list of additional directories to search.</dd>
-</dl>
-<h2 id="raises">Raises</h2>
-<dl>
+<dt>Raises</dt>
+<dt>-----=</dt>
 <dt><code><a title="sharklocal.MappingNotFoundError" href="#sharklocal.MappingNotFoundError">MappingNotFoundError</a></code></dt>
 <dd>If no matching YAML file is found.</dd>
 </dl></div>
@@ -618,16 +618,19 @@ class DeviceInfo:
     raise CommandError(f&#34;Unrecognised MQTT action type &#39;{spec.type}&#39;&#34;)</code></pre>
 </details>
 <div class="desc"><p>Execute a named action from the mapping.</p>
-<h2 id="args">Args</h2>
 <dl>
+<dt>Args</dt>
+<dt>-----=</dt>
 <dt><strong><code>action</code></strong></dt>
 <dd>Action name as defined in the mapping (e.g. <code>"start_cleaning"</code>).</dd>
 </dl>
-<h2 id="returns">Returns</h2>
-<p><code>True</code> for <code>command</code> actions, or a <code><a title="sharklocal.VacuumStatus" href="#sharklocal.VacuumStatus">VacuumStatus</a></code> for
+<p>Returns
+-----=
+<code>True</code> for <code>command</code> actions, or a <code><a title="sharklocal.VacuumStatus" href="#sharklocal.VacuumStatus">VacuumStatus</a></code> for
 <code>status_request</code> actions.</p>
-<h2 id="raises">Raises</h2>
 <dl>
+<dt>Raises</dt>
+<dt>-----=</dt>
 <dt><code><a title="sharklocal.ActionNotSupportedError" href="#sharklocal.ActionNotSupportedError">ActionNotSupportedError</a></code></dt>
 <dd>If <em>action</em> is not in the mapping.</dd>
 <dt><code><a title="sharklocal.ConnectError" href="#sharklocal.ConnectError">ConnectError</a></code></dt>
@@ -690,8 +693,9 @@ class DeviceInfo:
 <div class="desc"><p>Subscribe to the vacuum's status topic and invoke <em>callback</em> per update.</p>
 <p>Runs indefinitely until <em>stop_event</em> is set or the task is cancelled.
 Both synchronous and <code>async</code> callbacks are supported.</p>
-<h2 id="args">Args</h2>
 <dl>
+<dt>Args</dt>
+<dt>-----=</dt>
 <dt><strong><code>callback</code></strong></dt>
 <dd>Called with each decoded <code><a title="sharklocal.VacuumStatus" href="#sharklocal.VacuumStatus">VacuumStatus</a></code>.</dd>
 <dt><strong><code>stop_event</code></strong></dt>
@@ -1076,16 +1080,19 @@ def base_url(self) -&gt; str:
         ) from exc</code></pre>
 </details>
 <div class="desc"><p>Execute a named action and return a normalized result.</p>
-<h2 id="args">Args</h2>
 <dl>
+<dt>Args</dt>
+<dt>-----=</dt>
 <dt><strong><code>action</code></strong></dt>
 <dd>Action name as defined in the mapping (e.g. <code>"get_status"</code>).</dd>
 </dl>
-<h2 id="returns">Returns</h2>
-<p>A normalized model object for query actions, or <code>True</code> for
+<p>Returns
+-----=
+A normalized model object for query actions, or <code>True</code> for
 fire-and-forget command actions.</p>
-<h2 id="raises">Raises</h2>
 <dl>
+<dt>Raises</dt>
+<dt>-----=</dt>
 <dt><code><a title="sharklocal.ActionNotSupportedError" href="#sharklocal.ActionNotSupportedError">ActionNotSupportedError</a></code></dt>
 <dd>If <em>action</em> is not in the mapping.</dd>
 <dt><code><a title="sharklocal.ConnectError" href="#sharklocal.ConnectError">ConnectError</a></code></dt>
@@ -1542,8 +1549,9 @@ works immediately without probing.</p>
     print(result.rest_mapping)   # e.g. "sharkiq_v1"
     status = await vacuum.get_status()
 </code></pre>
-<h2 id="args">Args</h2>
 <dl>
+<dt>Args</dt>
+<dt>-----=</dt>
 <dt><strong><code>host</code></strong></dt>
 <dd>IP address or hostname of the vacuum.</dd>
 <dt><strong><code>rest_mappings</code></strong></dt>
@@ -1782,8 +1790,9 @@ MQTT. Previously pinned transports are replaced if probe is called again.</p>
 <p>Call this during integration setup when multiple mapping candidates are
 configured. With a single mapping per transport the client works without
 calling probe.</p>
-<h2 id="returns">Returns</h2>
-<p>:class:<code><a title="sharklocal.ProbeResult" href="#sharklocal.ProbeResult">ProbeResult</a></code> with the <code>id</code> of each selected mapping, or
+<p>Returns
+-----=
+:class:<code><a title="sharklocal.ProbeResult" href="#sharklocal.ProbeResult">ProbeResult</a></code> with the <code>id</code> of each selected mapping, or
 <code>None</code> for a transport where no mapping succeeded.</p></div>
 </dd>
 <dt id="sharklocal.VacuumClient.start_cleaning"><code class="name flex">
