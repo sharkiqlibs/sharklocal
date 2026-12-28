@@ -26,4 +26,4 @@ This compatibility is reported from users in the community and is not guaranteed
 | `RV2820VEUK` |  ❌  |  ❌  | [Details](/docs/compatibility/RV2820VEUK.md)            |
 | `UR1100SRUS` |  ❌  |  ✅  | [Details](/docs/compatibility/UR1100SRUS.md)            |
 | `UR2360EEUS` |  ❌  |  ❌  | [Details](/docs/compatibility/UR2360EEUS.md)            |
-| `UR2500SR`   |  ❌  |  ✅  | [Details](/docs/compatibility/UR2500SR.md)              |
+| `UR2500SR`   |  ❌  |  ✅  | [Details](/docs/compatibility/UR2500SR_UR250BEXUS.md)              |
