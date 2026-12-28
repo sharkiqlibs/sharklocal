@@ -22,3 +22,4 @@ Visit a model's details page to see the full feature-level compatibility matrix 
 | `RV1100ARUS` |  ❌  |  ✅  | [Details](/docs/compatibility/RV1100ARUS_AV1110ARUS.md) |
 | `UR2360EEUS` |  ❌  |  ❌  | [Details](/docs/compatibility/UR2360EEUS.md) |
 | `RV2820VEUK` |  ❌  |  ❌  | [Details](/docs/compatibility/RV2820VEUK.md) |
+| `RV2600LKEU` |  ❌  |  ✅  | [Details](/docs/compatibility/rv2600lkeu.md) |
