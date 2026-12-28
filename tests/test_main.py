@@ -249,7 +249,7 @@ async def test_run_probe_timeout():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_run_test_logic_summary():
+async def test_run_test_logic_summary(capsys):
     """Test the main test logic and result collection."""
     mock_rest_mapping = MagicMock()
     mock_rest_mapping.actions = ["get_status", "get_robot_id", "get_events", "get_wifi_status"]
@@ -287,6 +287,9 @@ async def test_run_test_logic_summary():
     assert results["mqtt"]["m1"]["actions"]["start_cleaning"] is True
     assert results["model"] == "M1"
     mock_rest_client.close.assert_called()
+    captured = capsys.readouterr()
+    assert "FW: v1" in captured.out
+    assert "MAC: mac" not in captured.out
 
 
 @pytest.mark.asyncio

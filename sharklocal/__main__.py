@@ -157,7 +157,7 @@ async def run_test_logic(host: str, test_commands: bool = False) -> Dict[str, An
                     if action == "get_status":
                         detail = f" (Mode: {res.mode}, Bat: {res.battery_level}%, Chg: {res.charging})"
                     elif action == "get_robot_id":
-                        detail = f" (FW: {res.firmware}, MAC: {res.mac_address})"
+                        detail = f" (FW: {res.firmware})"
                         results["fw"] = res.firmware
                         results["model"] = res.raw.get("robot_model")
                     elif action == "get_wifi_status":
