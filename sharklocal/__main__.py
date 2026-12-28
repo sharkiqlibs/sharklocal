@@ -99,6 +99,7 @@ async def run_probe(host: str):
             print(f"\nResults:")
             print(f"  REST Transport: {'PINNED [' + res.rest_mapping + ']' if res.has_rest else 'FAILED'}")
             print(f"  MQTT Transport: {'PINNED [' + res.mqtt_mapping + ']' if res.has_mqtt else 'FAILED'}")
+            print(f"  MAC Address:    {res.mac_address or 'N/A'}")
             print(f"  Primary Conn:   {vacuum.via}")
             
             if not res.is_connected:
@@ -118,6 +119,7 @@ async def run_test_logic(host: str, test_commands: bool = False) -> Dict[str, An
         "host": host,
         "model": None,
         "fw": None,
+        "mac_address": None,
         "rest": {},
         "mqtt": {}
     }
@@ -145,6 +147,9 @@ async def run_test_logic(host: str, test_commands: bool = False) -> Dict[str, An
             
             for label, action in actions_to_test:
                 if action not in mapping.actions: continue
+                if action == "explore" and not test_commands:
+                    print(f"    - {label:10} ⏭️  SKIPPED")
+                    continue
                 try:
                     res = await asyncio.wait_for(client.call(action), timeout=5.0)
                     results["rest"][m_id]["actions"][action] = True
@@ -156,7 +161,9 @@ async def run_test_logic(host: str, test_commands: bool = False) -> Dict[str, An
                         results["fw"] = res.firmware
                         results["model"] = res.raw.get("robot_model")
                     elif action == "get_wifi_status":
-                        detail = f" (RSSI: {res.rssi})"
+                        detail = f" (RSSI: {res.rssi}, MAC: {res.mac_address})"
+                        if res.mac_address:
+                            results["mac_address"] = res.mac_address
                     elif action == "get_events":
                         detail = f" ({len(res)} events found)"
                     print(f"    - {label:10} ✅ SUCCESS{detail}")

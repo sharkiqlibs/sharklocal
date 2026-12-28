@@ -219,7 +219,11 @@ async def test_high_level_action_calls_execute(method_name, expected_action):
 
 
 async def test_probe_rest_succeeds_first():
-    rest_mock = _make_rest_client_mock(action_result=VacuumStatus(mode=VacuumMode.DOCKED))
+    rest_mock = _make_rest_client_mock()
+    rest_mock.call = AsyncMock(side_effect=[
+        VacuumStatus(mode=VacuumMode.DOCKED),
+        DeviceInfo(mac_address="AA:BB:CC:DD:EE:FF"),
+    ])
     mqtt_mock = _make_mqtt_client_mock(raises=ConnectError("no mqtt"))
     with patch("sharklocal.client.load_rest_mapping"), \
          patch("sharklocal.client.load_mqtt_mapping"), \
@@ -229,6 +233,7 @@ async def test_probe_rest_succeeds_first():
     result = await client.probe()
     assert result.rest_mapping == "test_rest_v1"
     assert result.mqtt_mapping is None
+    assert result.mac_address == "AA:BB:CC:DD:EE:FF"
     assert client.via == "REST"
 
 

@@ -175,3 +175,4 @@ def test_probe_result_defaults_none():
     result = ProbeResult()
     assert result.rest_mapping is None
     assert result.mqtt_mapping is None
+    assert result.mac_address is None
