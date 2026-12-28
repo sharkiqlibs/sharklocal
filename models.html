@@ -98,7 +98,7 @@ class DeviceInfo:
 </dd>
 <dt id="sharklocal.models.ProbeResult"><code class="flex name class">
 <span>class <span class="ident">ProbeResult</span></span>
-<span>(</span><span>rest_mapping: Optional[str] = None, mqtt_mapping: Optional[str] = None)</span>
+<span>(</span><span>rest_mapping: Optional[str] = None,<br>mqtt_mapping: Optional[str] = None,<br>mac_address: Optional[str] = None)</span>
 </code></dt>
 <dd>
 <details class="source">
@@ -114,6 +114,9 @@ class ProbeResult:
 
     mqtt_mapping: Optional[str] = None
     &#34;&#34;&#34;``id`` of the MQTT mapping that responded successfully, or ``None``.&#34;&#34;&#34;
+
+    mac_address: Optional[str] = None
+    &#34;&#34;&#34;Device MAC address reported by the REST ``get_wifi_status`` action.&#34;&#34;&#34;
 
     @property
     def has_rest(self) -&gt; bool:
@@ -171,6 +174,10 @@ def is_connected(self) -&gt; bool:
     return self.has_rest or self.has_mqtt</code></pre>
 </details>
 <div class="desc"><p><code>True</code> if at least one transport responded successfully.</p></div>
+</dd>
+<dt id="sharklocal.models.ProbeResult.mac_address"><code class="name">var <span class="ident">mac_address</span> : str | None</code></dt>
+<dd>
+<div class="desc"><p>Device MAC address reported by the REST <code>get_wifi_status</code> action.</p></div>
 </dd>
 <dt id="sharklocal.models.ProbeResult.mqtt_mapping"><code class="name">var <span class="ident">mqtt_mapping</span> : str | None</code></dt>
 <dd>
@@ -393,10 +400,11 @@ def is_docked(self) -&gt; bool:
 </li>
 <li>
 <h4><code><a title="sharklocal.models.ProbeResult" href="#sharklocal.models.ProbeResult">ProbeResult</a></code></h4>
-<ul class="">
+<ul class="two-column">
 <li><code><a title="sharklocal.models.ProbeResult.has_mqtt" href="#sharklocal.models.ProbeResult.has_mqtt">has_mqtt</a></code></li>
 <li><code><a title="sharklocal.models.ProbeResult.has_rest" href="#sharklocal.models.ProbeResult.has_rest">has_rest</a></code></li>
 <li><code><a title="sharklocal.models.ProbeResult.is_connected" href="#sharklocal.models.ProbeResult.is_connected">is_connected</a></code></li>
+<li><code><a title="sharklocal.models.ProbeResult.mac_address" href="#sharklocal.models.ProbeResult.mac_address">mac_address</a></code></li>
 <li><code><a title="sharklocal.models.ProbeResult.mqtt_mapping" href="#sharklocal.models.ProbeResult.mqtt_mapping">mqtt_mapping</a></code></li>
 <li><code><a title="sharklocal.models.ProbeResult.rest_mapping" href="#sharklocal.models.ProbeResult.rest_mapping">rest_mapping</a></code></li>
 </ul>

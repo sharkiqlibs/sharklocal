@@ -741,7 +741,7 @@ cleanly after the current message.</dd>
 </dd>
 <dt id="sharklocal.ProbeResult"><code class="flex name class">
 <span>class <span class="ident">ProbeResult</span></span>
-<span>(</span><span>rest_mapping: Optional[str] = None, mqtt_mapping: Optional[str] = None)</span>
+<span>(</span><span>rest_mapping: Optional[str] = None,<br>mqtt_mapping: Optional[str] = None,<br>mac_address: Optional[str] = None)</span>
 </code></dt>
 <dd>
 <details class="source">
@@ -757,6 +757,9 @@ class ProbeResult:
 
     mqtt_mapping: Optional[str] = None
     &#34;&#34;&#34;``id`` of the MQTT mapping that responded successfully, or ``None``.&#34;&#34;&#34;
+
+    mac_address: Optional[str] = None
+    &#34;&#34;&#34;Device MAC address reported by the REST ``get_wifi_status`` action.&#34;&#34;&#34;
 
     @property
     def has_rest(self) -&gt; bool:
@@ -814,6 +817,10 @@ def is_connected(self) -&gt; bool:
     return self.has_rest or self.has_mqtt</code></pre>
 </details>
 <div class="desc"><p><code>True</code> if at least one transport responded successfully.</p></div>
+</dd>
+<dt id="sharklocal.ProbeResult.mac_address"><code class="name">var <span class="ident">mac_address</span> : str | None</code></dt>
+<dd>
+<div class="desc"><p>Device MAC address reported by the REST <code>get_wifi_status</code> action.</p></div>
 </dd>
 <dt id="sharklocal.ProbeResult.mqtt_mapping"><code class="name">var <span class="ident">mqtt_mapping</span> : str | None</code></dt>
 <dd>
@@ -1358,14 +1365,26 @@ fire-and-forget command actions.</p>
             self._mqtt = best_mqtt
             mqtt_id = best_mqtt.mapping.id
 
+        mac_address: Optional[str] = None
         if rest_id is not None:
             self.via = &#34;REST&#34;
+            if best_rest is not None and best_rest.supports(&#34;get_wifi_status&#34;):
+                try:
+                    wifi_status = await best_rest.call(&#34;get_wifi_status&#34;)
+                    if isinstance(wifi_status, DeviceInfo):
+                        mac_address = wifi_status.mac_address
+                except SharklocalError:
+                    pass
         elif mqtt_id is not None:
             self.via = &#34;MQTT&#34;
         else:
             self.via = &#34;NONE&#34;
 
-        return ProbeResult(rest_mapping=rest_id, mqtt_mapping=mqtt_id)
+        return ProbeResult(
+            rest_mapping=rest_id,
+            mqtt_mapping=mqtt_id,
+            mac_address=mac_address,
+        )
 
     # ------------------------------------------------------------------
     # Real-time monitoring (MQTT only)
@@ -1773,14 +1792,26 @@ Both synchronous and <code>async</code> callables are accepted.</p>
         self._mqtt = best_mqtt
         mqtt_id = best_mqtt.mapping.id
 
+    mac_address: Optional[str] = None
     if rest_id is not None:
         self.via = &#34;REST&#34;
+        if best_rest is not None and best_rest.supports(&#34;get_wifi_status&#34;):
+            try:
+                wifi_status = await best_rest.call(&#34;get_wifi_status&#34;)
+                if isinstance(wifi_status, DeviceInfo):
+                    mac_address = wifi_status.mac_address
+            except SharklocalError:
+                pass
     elif mqtt_id is not None:
         self.via = &#34;MQTT&#34;
     else:
         self.via = &#34;NONE&#34;
 
-    return ProbeResult(rest_mapping=rest_id, mqtt_mapping=mqtt_id)</code></pre>
+    return ProbeResult(
+        rest_mapping=rest_id,
+        mqtt_mapping=mqtt_id,
+        mac_address=mac_address,
+    )</code></pre>
 </details>
 <div class="desc"><p>Test all configured mappings and pin the best working one per transport.</p>
 <p>Each REST mapping is tested in the order supplied by calling
@@ -2186,10 +2217,11 @@ def is_docked(self) -&gt; bool:
 </li>
 <li>
 <h4><code><a title="sharklocal.ProbeResult" href="#sharklocal.ProbeResult">ProbeResult</a></code></h4>
-<ul class="">
+<ul class="two-column">
 <li><code><a title="sharklocal.ProbeResult.has_mqtt" href="#sharklocal.ProbeResult.has_mqtt">has_mqtt</a></code></li>
 <li><code><a title="sharklocal.ProbeResult.has_rest" href="#sharklocal.ProbeResult.has_rest">has_rest</a></code></li>
 <li><code><a title="sharklocal.ProbeResult.is_connected" href="#sharklocal.ProbeResult.is_connected">is_connected</a></code></li>
+<li><code><a title="sharklocal.ProbeResult.mac_address" href="#sharklocal.ProbeResult.mac_address">mac_address</a></code></li>
 <li><code><a title="sharklocal.ProbeResult.mqtt_mapping" href="#sharklocal.ProbeResult.mqtt_mapping">mqtt_mapping</a></code></li>
 <li><code><a title="sharklocal.ProbeResult.rest_mapping" href="#sharklocal.ProbeResult.rest_mapping">rest_mapping</a></code></li>
 </ul>

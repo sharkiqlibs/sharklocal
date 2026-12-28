@@ -245,14 +245,26 @@ el.replaceWith(d);
             self._mqtt = best_mqtt
             mqtt_id = best_mqtt.mapping.id
 
+        mac_address: Optional[str] = None
         if rest_id is not None:
             self.via = &#34;REST&#34;
+            if best_rest is not None and best_rest.supports(&#34;get_wifi_status&#34;):
+                try:
+                    wifi_status = await best_rest.call(&#34;get_wifi_status&#34;)
+                    if isinstance(wifi_status, DeviceInfo):
+                        mac_address = wifi_status.mac_address
+                except SharklocalError:
+                    pass
         elif mqtt_id is not None:
             self.via = &#34;MQTT&#34;
         else:
             self.via = &#34;NONE&#34;
 
-        return ProbeResult(rest_mapping=rest_id, mqtt_mapping=mqtt_id)
+        return ProbeResult(
+            rest_mapping=rest_id,
+            mqtt_mapping=mqtt_id,
+            mac_address=mac_address,
+        )
 
     # ------------------------------------------------------------------
     # Real-time monitoring (MQTT only)
@@ -660,14 +672,26 @@ Both synchronous and <code>async</code> callables are accepted.</p>
         self._mqtt = best_mqtt
         mqtt_id = best_mqtt.mapping.id
 
+    mac_address: Optional[str] = None
     if rest_id is not None:
         self.via = &#34;REST&#34;
+        if best_rest is not None and best_rest.supports(&#34;get_wifi_status&#34;):
+            try:
+                wifi_status = await best_rest.call(&#34;get_wifi_status&#34;)
+                if isinstance(wifi_status, DeviceInfo):
+                    mac_address = wifi_status.mac_address
+            except SharklocalError:
+                pass
     elif mqtt_id is not None:
         self.via = &#34;MQTT&#34;
     else:
         self.via = &#34;NONE&#34;
 
-    return ProbeResult(rest_mapping=rest_id, mqtt_mapping=mqtt_id)</code></pre>
+    return ProbeResult(
+        rest_mapping=rest_id,
+        mqtt_mapping=mqtt_id,
+        mac_address=mac_address,
+    )</code></pre>
 </details>
 <div class="desc"><p>Test all configured mappings and pin the best working one per transport.</p>
 <p>Each REST mapping is tested in the order supplied by calling
