@@ -42,7 +42,11 @@ class RESTVacuumClient:
 
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
-            self._session = aiohttp.ClientSession(connector=self._make_connector())
+            timeout = aiohttp.ClientTimeout(total=3, connect=2)
+            self._session = aiohttp.ClientSession(
+                connector=self._make_connector(),
+                timeout=timeout,
+            )
         return self._session
 
     async def close(self) -> None:
@@ -97,6 +101,10 @@ class RESTVacuumClient:
         except aiohttp.ClientConnectorError as exc:
             raise ConnectError(
                 f"Cannot connect to vacuum at {self.host}:{self.mapping.port}"
+            ) from exc
+        except (TimeoutError, aiohttp.ServerTimeoutError) as exc:
+            raise ConnectError(
+                f"REST request to {spec.path} timed out for {self.host}:{self.mapping.port}"
             ) from exc
         except aiohttp.ClientResponseError as exc:
             raise CommandError(

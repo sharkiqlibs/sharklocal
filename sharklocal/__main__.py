@@ -318,6 +318,16 @@ def generate_markdown_report(results: Dict[str, Any]) -> str:
 
     return report
 
+def configure_windows_event_loop() -> None:
+    """Use the selector loop required by aiomqtt on Windows."""
+    if sys.platform != "win32":
+        return
+
+    policy = getattr(asyncio, "WindowsSelectorEventLoopPolicy", None)
+    if policy is not None:
+        asyncio.set_event_loop_policy(policy())
+
+
 def setup_argparse() -> argparse.ArgumentParser:
     """Configure and return the argument parser."""
     parser = argparse.ArgumentParser(prog="sharklocal", description="SharkLocal CLI Utility")
@@ -350,6 +360,7 @@ async def save_report(results: Dict[str, Any], save_report_arg: Any):
     print(f"\nReport saved to: {resolved}")
 
 def main():
+    configure_windows_event_loop()
     parser = setup_argparse()
     args = parser.parse_args()
 

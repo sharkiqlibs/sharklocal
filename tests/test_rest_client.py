@@ -157,6 +157,20 @@ async def test_get_session_recreates_if_closed(rest_mapping):
         assert session is new_session
 
 
+async def test_get_session_uses_bounded_timeout(rest_mapping):
+    client = RESTVacuumClient("host", rest_mapping)
+    with patch("sharklocal.rest_client.aiohttp.ClientSession") as mock_cls:
+        mock_session = AsyncMock()
+        mock_session.closed = False
+        mock_cls.return_value = mock_session
+
+        await client._get_session()
+
+        timeout = mock_cls.call_args.kwargs["timeout"]
+        assert timeout.total == 3
+        assert timeout.connect == 2
+
+
 # ---------------------------------------------------------------------------
 # close()
 # ---------------------------------------------------------------------------
@@ -213,6 +227,21 @@ async def test_call_connect_error_on_connector_error(rest_mapping):
                         connection_key=MagicMock(), os_error=OSError("refused")
                     )
                 ),
+                __aexit__=AsyncMock(return_value=False),
+            )
+        )
+        mock_get.return_value = session
+        with pytest.raises(ConnectError):
+            await client.call("get_status")
+
+
+async def test_call_connect_error_on_timeout(rest_mapping):
+    client = RESTVacuumClient("host", rest_mapping)
+    with patch.object(client, "_get_session") as mock_get:
+        session = AsyncMock()
+        session.request = MagicMock(
+            return_value=MagicMock(
+                __aenter__=AsyncMock(side_effect=TimeoutError()),
                 __aexit__=AsyncMock(return_value=False),
             )
         )

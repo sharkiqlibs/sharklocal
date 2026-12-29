@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from sharklocal.__main__ import (
+    configure_windows_event_loop,
     generate_markdown_report,
     main,
     print_status,
@@ -424,6 +425,15 @@ def test_main_probe_dispatch():
          patch("sharklocal.__main__.run_probe", new_callable=AsyncMock) as mock_run:
         main()
         mock_run.assert_called_once_with("1.2.3.4")
+
+
+def test_configure_windows_event_loop_policy():
+    with patch("sharklocal.__main__.sys.platform", "win32"), \
+         patch("sharklocal.__main__.asyncio.set_event_loop_policy") as set_policy, \
+         patch("sharklocal.__main__.asyncio.WindowsSelectorEventLoopPolicy", create=True) as policy_cls:
+        configure_windows_event_loop()
+    policy_cls.assert_called_once_with()
+    set_policy.assert_called_once_with(policy_cls.return_value)
 
 
 def test_main_save_report():
