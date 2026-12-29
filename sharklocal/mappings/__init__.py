@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -14,7 +15,30 @@ _BUILTIN_REST_DIR = Path(__file__).parent / "rest"
 _BUILTIN_MQTT_DIR = Path(__file__).parent / "mqtt"
 
 
-def load_rest_mapping(
+def _search_dirs(
+    builtin_dir: Path,
+    search_paths: Optional[List[Union[str, Path]]] = None,
+) -> List[Path]:
+    return [builtin_dir, *[Path(p) for p in (search_paths or [])]]
+
+
+async def _is_file(path: Path) -> bool:
+    return await asyncio.to_thread(path.is_file)
+
+
+async def _is_dir(path: Path) -> bool:
+    return await asyncio.to_thread(path.is_dir)
+
+
+async def _glob_yaml(path: Path) -> List[Path]:
+    return await asyncio.to_thread(lambda: list(path.glob("*.yaml")))
+
+
+async def _load_yaml(path: Path) -> dict:
+    return await asyncio.to_thread(lambda: yaml.safe_load(path.read_text()))
+
+
+async def load_rest_mapping(
     name: str,
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -> RESTMappingConfig:
@@ -30,19 +54,18 @@ def load_rest_mapping(
     Raises:
         MappingNotFoundError: If no matching YAML file is found.
     """
-    for directory in [_BUILTIN_REST_DIR, *[Path(p) for p in (search_paths or [])]]:
+    for directory in _search_dirs(_BUILTIN_REST_DIR, search_paths):
         candidate = directory / f"{name}.yaml"
-        if candidate.is_file():
-            with open(candidate) as f:
-                data = yaml.safe_load(f)
+        if await _is_file(candidate):
+            data = await _load_yaml(candidate)
             return RESTMappingConfig.from_dict(data)
     raise MappingNotFoundError(
         f"REST mapping '{name}' not found. "
-        f"Available built-in mappings: {list_rest_mappings()}"
+        f"Available built-in mappings: {await list_rest_mappings()}"
     )
 
 
-def load_mqtt_mapping(
+async def load_mqtt_mapping(
     name: str,
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -> MQTTMappingConfig:
@@ -58,35 +81,34 @@ def load_mqtt_mapping(
     Raises:
         MappingNotFoundError: If no matching YAML file is found.
     """
-    for directory in [_BUILTIN_MQTT_DIR, *[Path(p) for p in (search_paths or [])]]:
+    for directory in _search_dirs(_BUILTIN_MQTT_DIR, search_paths):
         candidate = directory / f"{name}.yaml"
-        if candidate.is_file():
-            with open(candidate) as f:
-                data = yaml.safe_load(f)
+        if await _is_file(candidate):
+            data = await _load_yaml(candidate)
             return MQTTMappingConfig.from_dict(data)
     raise MappingNotFoundError(
         f"MQTT mapping '{name}' not found. "
-        f"Available built-in mappings: {list_mqtt_mappings()}"
+        f"Available built-in mappings: {await list_mqtt_mappings()}"
     )
 
 
-def list_rest_mappings(
+async def list_rest_mappings(
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -> List[str]:
     """Return names of all available REST mappings."""
     names: set[str] = set()
-    for directory in [_BUILTIN_REST_DIR, *[Path(p) for p in (search_paths or [])]]:
-        if directory.is_dir():
-            names.update(p.stem for p in directory.glob("*.yaml"))
+    for directory in _search_dirs(_BUILTIN_REST_DIR, search_paths):
+        if await _is_dir(directory):
+            names.update(p.stem for p in await _glob_yaml(directory))
     return sorted(names)
 
 
-def list_mqtt_mappings(
+async def list_mqtt_mappings(
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -> List[str]:
     """Return names of all available MQTT mappings."""
     names: set[str] = set()
-    for directory in [_BUILTIN_MQTT_DIR, *[Path(p) for p in (search_paths or [])]]:
-        if directory.is_dir():
-            names.update(p.stem for p in directory.glob("*.yaml"))
+    for directory in _search_dirs(_BUILTIN_MQTT_DIR, search_paths):
+        if await _is_dir(directory):
+            names.update(p.stem for p in await _glob_yaml(directory))
     return sorted(names)

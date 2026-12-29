@@ -20,7 +20,7 @@ Direct transport access::
 
     from sharklocal import RESTVacuumClient, load_rest_mapping
 
-    mapping = load_rest_mapping("sharkiq_v1")
+    mapping = await load_rest_mapping("sharkiq_v1")
     client = RESTVacuumClient("192.168.1.100", mapping)
     status = await client.call("get_status")
     await client.close()

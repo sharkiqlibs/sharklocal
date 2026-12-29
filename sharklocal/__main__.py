@@ -1,7 +1,8 @@
 import asyncio
 import argparse
+import inspect
 import sys
-import os
+from pathlib import Path
 from datetime import datetime
 from typing import Optional, Any, Dict, List
 
@@ -29,6 +30,12 @@ ACTION_MAP = {
     "info": "get_robot_id",
 }
 
+
+async def _maybe_await(value: Any) -> Any:
+    if inspect.isawaitable(value):
+        return await value
+    return value
+
 def print_status(status: VacuumStatus, prefix: str = "[STATUS]"):
     """Helper to format status output."""
     bat = f"{status.battery_level}%" if status.battery_level is not None else "N/A"
@@ -41,9 +48,9 @@ async def run_command(host: str, cmd: str, transport: str):
     action = ACTION_MAP[cmd]
     
     if transport == "rest":
-        for m_id in list_rest_mappings():
+        for m_id in await _maybe_await(list_rest_mappings()):
             try:
-                mapping = load_rest_mapping(m_id)
+                mapping = await _maybe_await(load_rest_mapping(m_id))
                 if action not in mapping.actions: continue
                 client = RESTVacuumClient(host, mapping)
                 print(f"Sending {cmd} via REST ({m_id})...")
@@ -54,9 +61,9 @@ async def run_command(host: str, cmd: str, transport: str):
             except Exception as e:
                 print(f"REST {m_id} failed: {e}")
     else:
-        for m_id in list_mqtt_mappings():
+        for m_id in await _maybe_await(list_mqtt_mappings()):
             try:
-                mapping = load_mqtt_mapping(m_id)
+                mapping = await _maybe_await(load_mqtt_mapping(m_id))
                 if action not in mapping.actions: continue
                 client = MQTTVacuumClient(host, mapping)
                 print(f"Sending {cmd} via MQTT ({m_id})...")
@@ -70,7 +77,7 @@ async def monitor_vacuum(host: str):
     """Start real-time monitoring via MQTT."""
     print(f"Starting real-time monitoring for {host} (Ctrl+C to stop)...")
     try:
-        mqtt_maps = list_mqtt_mappings()
+        mqtt_maps = await _maybe_await(list_mqtt_mappings())
         if not mqtt_maps:
             print("No MQTT mappings found.")
             return
@@ -89,8 +96,8 @@ async def run_probe(host: str):
     
     async with VacuumClient(
         host,
-        rest_mappings=list_rest_mappings(),
-        mqtt_mappings=list_mqtt_mappings()
+        rest_mappings=await _maybe_await(list_rest_mappings()),
+        mqtt_mappings=await _maybe_await(list_mqtt_mappings())
     ) as vacuum:
         print("Testing candidates...")
         try:
@@ -125,9 +132,9 @@ async def run_test_logic(host: str, test_commands: bool = False) -> Dict[str, An
     }
 
     # 1. REST Probe
-    for m_id in list_rest_mappings():
+    for m_id in await _maybe_await(list_rest_mappings()):
         try:
-            mapping = load_rest_mapping(m_id)
+            mapping = await _maybe_await(load_rest_mapping(m_id))
             client = RESTVacuumClient(host, mapping)
             print(f"  [REST] Mapping: {m_id}")
             results["rest"][m_id] = {"actions": {}, "modes": set()}
@@ -174,9 +181,9 @@ async def run_test_logic(host: str, test_commands: bool = False) -> Dict[str, An
         except Exception: pass
 
     # 2. MQTT Probe
-    for m_id in list_mqtt_mappings():
+    for m_id in await _maybe_await(list_mqtt_mappings()):
         try:
-            mapping = load_mqtt_mapping(m_id)
+            mapping = await _maybe_await(load_mqtt_mapping(m_id))
             client = MQTTVacuumClient(host, mapping)
             print(f"  [MQTT] Mapping: {m_id}")
             results["mqtt"][m_id] = {"actions": {}, "fields": {}, "modes": set()}
@@ -324,19 +331,23 @@ def setup_argparse() -> argparse.ArgumentParser:
     parser.add_argument("--save-report", nargs='?', const=True, help="Save result to a markdown compatibility report (optional: filepath)")
     return parser
 
-def save_report(results: Dict[str, Any], save_report_arg: Any):
+def _write_report(path: Path, content: str) -> Path:
+    path.write_text(content)
+    return path.resolve()
+
+
+async def save_report(results: Dict[str, Any], save_report_arg: Any):
     """Generate and save the markdown report."""
     report_md = generate_markdown_report(results)
     
     if isinstance(save_report_arg, str):
-        filename = save_report_arg
+        filename = Path(save_report_arg)
     else:
         model_name = results["model"] or f"unknown_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-        filename = f"{model_name}.md"
+        filename = Path(f"{model_name}.md")
     
-    with open(filename, "w") as f:
-        f.write(report_md)
-    print(f"\nReport saved to: {os.path.abspath(filename)}")
+    resolved = await asyncio.to_thread(_write_report, filename, report_md)
+    print(f"\nReport saved to: {resolved}")
 
 def main():
     parser = setup_argparse()
@@ -353,9 +364,12 @@ def main():
         elif args.cmd:
             asyncio.run(run_command(args.host, args.cmd, args.transport))
         elif args.test or args.test_all or args.save_report:
-            results = asyncio.run(run_test_logic(args.host, test_commands=args.test_all))
-            if args.save_report:
-                save_report(results, args.save_report)
+            async def _run_tests() -> None:
+                results = await run_test_logic(args.host, test_commands=args.test_all)
+                if args.save_report:
+                    await save_report(results, args.save_report)
+
+            asyncio.run(_run_tests())
         else:
             parser.print_help()
     except KeyboardInterrupt:

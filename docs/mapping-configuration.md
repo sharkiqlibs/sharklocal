@@ -98,12 +98,12 @@ actions:
 from sharklocal import list_rest_mappings, list_mqtt_mappings
 from sharklocal import load_rest_mapping, load_mqtt_mapping
 
-list_rest_mappings()                           # ["sharkiq_v1"]
-list_mqtt_mappings()                           # ["sharkiq_v1"]
-list_rest_mappings(["/custom/mappings"])       # includes custom dir
+await list_rest_mappings()                           # ["sharkiq_v1"]
+await list_mqtt_mappings()                           # ["sharkiq_v1"]
+await list_rest_mappings(["/custom/mappings"])       # includes custom dir
 
-cfg = load_rest_mapping("sharkiq_v1")
-cfg = load_mqtt_mapping("my_model", ["/custom/mappings"])
+cfg = await load_rest_mapping("sharkiq_v1")
+cfg = await load_mqtt_mapping("my_model", ["/custom/mappings"])
 ```
 
 ---

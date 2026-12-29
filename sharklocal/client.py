@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 from pathlib import Path
 from typing import Any, Callable, List, Optional, Union
 
@@ -63,7 +64,7 @@ class VacuumClient:
         mapping_search_paths: Optional[List[Union[str, Path]]] = None,
     ) -> None:
         self.host = host
-        paths = mapping_search_paths or []
+        self._mapping_search_paths = mapping_search_paths or []
 
         # Active (pinned) transport clients. Set immediately when a single
         # mapping is provided; set by probe() when multiple are configured.
@@ -72,6 +73,7 @@ class VacuumClient:
         self._status_callback: Optional[Callable[[VacuumStatus], None]] = None
         self._monitor_stop: Optional[asyncio.Event] = None
         self._monitor_task: Optional[asyncio.Task] = None
+        self._mappings_loaded = False
 
         # Primary transport in use. "REST" when REST is pinned and reachable,
         # "MQTT" when only MQTT is available, "NONE" until probe() confirms a
@@ -83,16 +85,30 @@ class VacuumClient:
                 return []
             return [val] if isinstance(val, str) else list(val)
 
-        self._rest_candidates: List[RESTVacuumClient] = [
-            RESTVacuumClient(host, load_rest_mapping(name, paths))
-            for name in _to_list(rest_mappings)
+        self._rest_mapping_names = _to_list(rest_mappings)
+        self._mqtt_mapping_names = _to_list(mqtt_mappings)
+        self._rest_candidates: List[RESTVacuumClient] = []
+        self._mqtt_candidates: List[MQTTVacuumClient] = []
+
+    async def _ensure_mappings_loaded(self) -> None:
+        if self._mappings_loaded:
+            return
+
+        self._rest_candidates = [
+            RESTVacuumClient(
+                self.host,
+                await self._maybe_await(load_rest_mapping(name, self._mapping_search_paths)),
+            )
+            for name in self._rest_mapping_names
         ]
-        self._mqtt_candidates: List[MQTTVacuumClient] = [
-            MQTTVacuumClient(host, load_mqtt_mapping(name, paths))
-            for name in _to_list(mqtt_mappings)
+        self._mqtt_candidates = [
+            MQTTVacuumClient(
+                self.host,
+                await self._maybe_await(load_mqtt_mapping(name, self._mapping_search_paths)),
+            )
+            for name in self._mqtt_mapping_names
         ]
 
-        # Auto-pin when only one candidate is loaded — no probe() required.
         if len(self._rest_candidates) == 1:
             self._rest = self._rest_candidates[0]
             self.via = "REST"
@@ -100,12 +116,14 @@ class VacuumClient:
             self._mqtt = self._mqtt_candidates[0]
             if self.via == "NONE":
                 self.via = "MQTT"
+        self._mappings_loaded = True
 
     # ------------------------------------------------------------------
     # Context manager
     # ------------------------------------------------------------------
 
     async def __aenter__(self) -> VacuumClient:
+        await self._ensure_mappings_loaded()
         return self
 
     async def __aexit__(self, *_: Any) -> None:
@@ -113,6 +131,7 @@ class VacuumClient:
 
     async def close(self) -> None:
         """Stop monitoring and close all underlying connections."""
+        await self._ensure_mappings_loaded()
         await self.stop_monitoring()
         for client in self._rest_candidates:
             await client.close()
@@ -173,6 +192,7 @@ class VacuumClient:
             :class:`ProbeResult` with the ``id`` of each selected mapping, or
             ``None`` for a transport where no mapping succeeded.
         """
+        await self._ensure_mappings_loaded()
         rest_id: Optional[str] = None
         mqtt_id: Optional[str] = None
 
@@ -235,7 +255,7 @@ class VacuumClient:
 
         Must be called before :meth:`start_monitoring`.
         """
-        if not self._mqtt_candidates:
+        if not (self._mqtt_mapping_names or self._mqtt_candidates):
             raise SharklocalError(
                 "An MQTT mapping is required for real-time monitoring"
             )
@@ -249,6 +269,7 @@ class VacuumClient:
         determine the active mapping. Safe to call repeatedly; a second call
         while already running is a no-op.
         """
+        await self._ensure_mappings_loaded()
         if not self._mqtt_candidates:
             raise SharklocalError("An MQTT mapping is required for monitoring")
         if self._mqtt is None:
@@ -343,6 +364,7 @@ class VacuumClient:
         The ``ConnectError`` from the last exhausted candidate is re-raised when
         no transport can complete the action.
         """
+        await self._ensure_mappings_loaded()
         rest_options: List[RESTVacuumClient] = (
             [self._rest] if self._rest is not None else self._rest_candidates
         )
@@ -377,3 +399,9 @@ class VacuumClient:
         raise ActionNotSupportedError(  # pragma: no cover
             f"No configured transport could execute action '{action}'"  # pragma: no cover
         )  # pragma: no cover
+    @staticmethod
+    async def _maybe_await(value: Any) -> Any:
+        if inspect.isawaitable(value):
+            return await value
+        return value
+

@@ -61,16 +61,15 @@ def _make_mqtt_client_mock(action_result=None, raises=None, supports_actions=Non
 
 def _make_vacuum_client_with_mocks(rest_mock=None, mqtt_mock=None):
     """Create a VacuumClient and directly inject pre-built transport mocks."""
-    with patch("sharklocal.client.load_rest_mapping"), patch("sharklocal.client.load_mqtt_mapping"):
-        with patch("sharklocal.client.RESTVacuumClient") as MockREST:
-            with patch("sharklocal.client.MQTTVacuumClient") as MockMQTT:
-                MockREST.return_value = rest_mock or _make_rest_client_mock()
-                MockMQTT.return_value = mqtt_mock or _make_mqtt_client_mock()
-                client = VacuumClient(
-                    "192.168.1.100",
-                    rest_mappings="test_rest_v1",
-                    mqtt_mappings="test_mqtt_v1",
-                )
+    rest = rest_mock or _make_rest_client_mock()
+    mqtt = mqtt_mock or _make_mqtt_client_mock()
+    client = VacuumClient("192.168.1.100")
+    client._mappings_loaded = True
+    client._rest_candidates = [rest]
+    client._mqtt_candidates = [mqtt]
+    client._rest = rest
+    client._mqtt = mqtt
+    client.via = "REST"
     return client
 
 
@@ -79,46 +78,42 @@ def _make_vacuum_client_with_mocks(rest_mock=None, mqtt_mock=None):
 # ---------------------------------------------------------------------------
 
 
-def test_init_single_rest_pins_immediately():
+def test_init_single_rest_defers_mapping_load():
     rest_mock = _make_rest_client_mock()
-    with patch("sharklocal.client.load_rest_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", return_value=rest_mock):
         client = VacuumClient("host", rest_mappings="test_rest_v1")
-    assert client._rest is rest_mock
-    assert client.via == "REST"
+    assert client._rest is None
+    assert client.via == "NONE"
 
 
-def test_init_single_mqtt_pins_immediately():
+def test_init_single_mqtt_defers_mapping_load():
     mqtt_mock = _make_mqtt_client_mock()
-    with patch("sharklocal.client.load_mqtt_mapping"), \
+    with patch("sharklocal.client.load_mqtt_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.MQTTVacuumClient", return_value=mqtt_mock):
         client = VacuumClient("host", mqtt_mappings="test_mqtt_v1")
-    assert client._mqtt is mqtt_mock
-    assert client.via == "MQTT"
+    assert client._mqtt is None
+    assert client.via == "NONE"
 
 
-def test_init_both_single_mappings_via_is_rest():
+def test_init_both_single_mappings_defers_mapping_load():
     rest_mock = _make_rest_client_mock()
     mqtt_mock = _make_mqtt_client_mock()
-    with patch("sharklocal.client.load_rest_mapping"), \
-         patch("sharklocal.client.load_mqtt_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
+         patch("sharklocal.client.load_mqtt_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", return_value=rest_mock), \
          patch("sharklocal.client.MQTTVacuumClient", return_value=mqtt_mock):
         client = VacuumClient("host", rest_mappings="test_rest_v1", mqtt_mappings="test_mqtt_v1")
-    assert client.via == "REST"
-    assert client._rest is rest_mock
-    assert client._mqtt is mqtt_mock
+    assert client.via == "NONE"
+    assert client._rest is None
+    assert client._mqtt is None
 
 
 def test_init_multiple_rest_candidates_no_pin():
-    rest_a = _make_rest_client_mock()
-    rest_b = _make_rest_client_mock()
-    with patch("sharklocal.client.load_rest_mapping"), \
-         patch("sharklocal.client.RESTVacuumClient", side_effect=[rest_a, rest_b]):
-        client = VacuumClient("host", rest_mappings=["test_a", "test_b"])
+    client = VacuumClient("host", rest_mappings=["test_a", "test_b"])
     assert client._rest is None
     assert client.via == "NONE"
-    assert len(client._rest_candidates) == 2
+    assert len(client._rest_candidates) == 0
 
 
 def test_init_no_mappings_via_none():
@@ -225,12 +220,12 @@ async def test_probe_rest_succeeds_first():
         DeviceInfo(mac_address="AA:BB:CC:DD:EE:FF"),
     ])
     mqtt_mock = _make_mqtt_client_mock(raises=ConnectError("no mqtt"))
-    with patch("sharklocal.client.load_rest_mapping"), \
-         patch("sharklocal.client.load_mqtt_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
+         patch("sharklocal.client.load_mqtt_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", return_value=rest_mock), \
          patch("sharklocal.client.MQTTVacuumClient", return_value=mqtt_mock):
         client = VacuumClient("host", rest_mappings=["test_rest_v1"], mqtt_mappings=["test_mqtt_v1"])
-    result = await client.probe()
+        result = await client.probe()
     assert result.rest_mapping == "test_rest_v1"
     assert result.mqtt_mapping is None
     assert result.mac_address == "AA:BB:CC:DD:EE:FF"
@@ -240,12 +235,12 @@ async def test_probe_rest_succeeds_first():
 async def test_probe_mqtt_only_when_rest_fails():
     rest_mock = _make_rest_client_mock(raises=ConnectError("no rest"))
     mqtt_mock = _make_mqtt_client_mock(action_result=VacuumStatus(mode=VacuumMode.DOCKED))
-    with patch("sharklocal.client.load_rest_mapping"), \
-         patch("sharklocal.client.load_mqtt_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
+         patch("sharklocal.client.load_mqtt_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", return_value=rest_mock), \
          patch("sharklocal.client.MQTTVacuumClient", return_value=mqtt_mock):
         client = VacuumClient("host", rest_mappings=["test_rest_v1"], mqtt_mappings=["test_mqtt_v1"])
-    result = await client.probe()
+        result = await client.probe()
     assert result.rest_mapping is None
     assert result.mqtt_mapping == "test_mqtt_v1"
     assert client.via == "MQTT"
@@ -254,12 +249,12 @@ async def test_probe_mqtt_only_when_rest_fails():
 async def test_probe_both_succeed():
     rest_mock = _make_rest_client_mock(action_result=VacuumStatus(mode=VacuumMode.DOCKED))
     mqtt_mock = _make_mqtt_client_mock(action_result=VacuumStatus(mode=VacuumMode.DOCKED))
-    with patch("sharklocal.client.load_rest_mapping"), \
-         patch("sharklocal.client.load_mqtt_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
+         patch("sharklocal.client.load_mqtt_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", return_value=rest_mock), \
          patch("sharklocal.client.MQTTVacuumClient", return_value=mqtt_mock):
         client = VacuumClient("host", rest_mappings=["test_rest_v1"], mqtt_mappings=["test_mqtt_v1"])
-    result = await client.probe()
+        result = await client.probe()
     assert result.rest_mapping == "test_rest_v1"
     assert result.mqtt_mapping == "test_mqtt_v1"
     assert client.via == "REST"
@@ -268,12 +263,12 @@ async def test_probe_both_succeed():
 async def test_probe_nothing_succeeds():
     rest_mock = _make_rest_client_mock(raises=ConnectError("no rest"))
     mqtt_mock = _make_mqtt_client_mock(raises=ConnectError("no mqtt"))
-    with patch("sharklocal.client.load_rest_mapping"), \
-         patch("sharklocal.client.load_mqtt_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
+         patch("sharklocal.client.load_mqtt_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", return_value=rest_mock), \
          patch("sharklocal.client.MQTTVacuumClient", return_value=mqtt_mock):
         client = VacuumClient("host", rest_mappings=["test_rest_v1"], mqtt_mappings=["test_mqtt_v1"])
-    result = await client.probe()
+        result = await client.probe()
     assert result.rest_mapping is None
     assert result.mqtt_mapping is None
     assert client.via == "NONE"
@@ -284,18 +279,17 @@ async def test_probe_overwrites_previous_pin():
     rest_b = _make_rest_client_mock(action_result=VacuumStatus(mode=VacuumMode.DOCKED))
     rest_b.mapping.id = "test_rest_v2"
 
-    with patch("sharklocal.client.load_rest_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", side_effect=[rest_a, rest_b]):
         client = VacuumClient("host", rest_mappings=["test_a", "test_b"])
+        result1 = await client.probe()
+        assert result1.rest_mapping == "test_rest_v2"
 
-    result1 = await client.probe()
-    assert result1.rest_mapping == "test_rest_v2"
-
-    # Re-running probe should pick rest_a (now success) if we reset mock
-    rest_a.call = AsyncMock(return_value=VacuumStatus(mode=VacuumMode.DOCKED))
-    rest_a.mapping.id = "test_rest_v1"
-    result2 = await client.probe()
-    assert result2.rest_mapping == "test_rest_v1"
+        # Re-running probe should pick rest_a (now success) if we reset mock
+        rest_a.call = AsyncMock(return_value=VacuumStatus(mode=VacuumMode.DOCKED))
+        rest_a.mapping.id = "test_rest_v1"
+        result2 = await client.probe()
+        assert result2.rest_mapping == "test_rest_v1"
 
 
 async def test_probe_selects_highest_priority_rest_mapping():
@@ -304,11 +298,10 @@ async def test_probe_selects_highest_priority_rest_mapping():
     high = _make_rest_client_mock(action_result=VacuumStatus(mode=VacuumMode.DOCKED), priority=20)
     high.mapping.id = "high_priority"
 
-    with patch("sharklocal.client.load_rest_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", side_effect=[low, high]):
         client = VacuumClient("host", rest_mappings=["low", "high"])
-
-    result = await client.probe()
+        result = await client.probe()
     assert result.rest_mapping == "high_priority"
     assert client._rest is high
 
@@ -319,11 +312,10 @@ async def test_probe_selects_highest_priority_mqtt_mapping():
     high = _make_mqtt_client_mock(action_result=VacuumStatus(mode=VacuumMode.DOCKED), priority=15)
     high.mapping.id = "high_priority"
 
-    with patch("sharklocal.client.load_mqtt_mapping"), \
+    with patch("sharklocal.client.load_mqtt_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.MQTTVacuumClient", side_effect=[low, high]):
         client = VacuumClient("host", mqtt_mappings=["low", "high"])
-
-    result = await client.probe()
+        result = await client.probe()
     assert result.mqtt_mapping == "high_priority"
     assert client._mqtt is high
 
@@ -334,11 +326,10 @@ async def test_probe_skips_failed_candidates_when_selecting_by_priority():
     working = _make_rest_client_mock(action_result=VacuumStatus(mode=VacuumMode.DOCKED), priority=10)
     working.mapping.id = "low_but_works"
 
-    with patch("sharklocal.client.load_rest_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", side_effect=[failing, working]):
         client = VacuumClient("host", rest_mappings=["high", "low"])
-
-    result = await client.probe()
+        result = await client.probe()
     assert result.rest_mapping == "low_but_works"
 
 
@@ -418,11 +409,10 @@ async def test_execute_cascades_through_rest_candidates():
     rest_a = _make_rest_client_mock(raises=ConnectError("a fails"))
     rest_b = _make_rest_client_mock(action_result=expected)
 
-    with patch("sharklocal.client.load_rest_mapping"), \
+    with patch("sharklocal.client.load_rest_mapping", new_callable=AsyncMock), \
          patch("sharklocal.client.RESTVacuumClient", side_effect=[rest_a, rest_b]):
         client = VacuumClient("host", rest_mappings=["test_a", "test_b"])
-
-    result = await client._execute("get_status")
+        result = await client._execute("get_status")
     assert result is expected
 
 
@@ -525,9 +515,9 @@ async def test_start_monitoring_no_mqtt_raises():
 async def test_start_monitoring_mqtt_not_pinned_raises():
     mqtt_a = _make_mqtt_client_mock()
     mqtt_b = _make_mqtt_client_mock()
-    with patch("sharklocal.client.load_mqtt_mapping"), \
-         patch("sharklocal.client.MQTTVacuumClient", side_effect=[mqtt_a, mqtt_b]):
-        client = VacuumClient("host", mqtt_mappings=["test_a", "test_b"])
+    client = VacuumClient("host")
+    client._mappings_loaded = True
+    client._mqtt_candidates = [mqtt_a, mqtt_b]
     client._status_callback = lambda s: None
     with pytest.raises(SharklocalError, match="probe"):
         await client.start_monitoring()
