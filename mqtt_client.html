@@ -221,7 +221,7 @@ def _decode_my_model(payload: bytes, modes: Dict[int, str]) -&gt; VacuumStatus:
                         status = self._decode_status(bytes(message.payload))
                     except (DecoderError, CommandError):
                         continue  # Skip malformed messages silently
-                    if asyncio.iscoroutinefunction(callback):
+                    if inspect.iscoroutinefunction(callback):
                         await callback(status)
                     else:
                         callback(status)
@@ -354,7 +354,7 @@ def _decode_my_model(payload: bytes, modes: Dict[int, str]) -&gt; VacuumStatus:
                     status = self._decode_status(bytes(message.payload))
                 except (DecoderError, CommandError):
                     continue  # Skip malformed messages silently
-                if asyncio.iscoroutinefunction(callback):
+                if inspect.iscoroutinefunction(callback):
                     await callback(status)
                 else:
                     callback(status)

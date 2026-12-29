@@ -106,7 +106,7 @@ el.replaceWith(d);
         mapping_search_paths: Optional[List[Union[str, Path]]] = None,
     ) -&gt; None:
         self.host = host
-        paths = mapping_search_paths or []
+        self._mapping_search_paths = mapping_search_paths or []
 
         # Active (pinned) transport clients. Set immediately when a single
         # mapping is provided; set by probe() when multiple are configured.
@@ -115,6 +115,7 @@ el.replaceWith(d);
         self._status_callback: Optional[Callable[[VacuumStatus], None]] = None
         self._monitor_stop: Optional[asyncio.Event] = None
         self._monitor_task: Optional[asyncio.Task] = None
+        self._mappings_loaded = False
 
         # Primary transport in use. &#34;REST&#34; when REST is pinned and reachable,
         # &#34;MQTT&#34; when only MQTT is available, &#34;NONE&#34; until probe() confirms a
@@ -126,16 +127,30 @@ el.replaceWith(d);
                 return []
             return [val] if isinstance(val, str) else list(val)
 
-        self._rest_candidates: List[RESTVacuumClient] = [
-            RESTVacuumClient(host, load_rest_mapping(name, paths))
-            for name in _to_list(rest_mappings)
+        self._rest_mapping_names = _to_list(rest_mappings)
+        self._mqtt_mapping_names = _to_list(mqtt_mappings)
+        self._rest_candidates: List[RESTVacuumClient] = []
+        self._mqtt_candidates: List[MQTTVacuumClient] = []
+
+    async def _ensure_mappings_loaded(self) -&gt; None:
+        if self._mappings_loaded:
+            return
+
+        self._rest_candidates = [
+            RESTVacuumClient(
+                self.host,
+                await self._maybe_await(load_rest_mapping(name, self._mapping_search_paths)),
+            )
+            for name in self._rest_mapping_names
         ]
-        self._mqtt_candidates: List[MQTTVacuumClient] = [
-            MQTTVacuumClient(host, load_mqtt_mapping(name, paths))
-            for name in _to_list(mqtt_mappings)
+        self._mqtt_candidates = [
+            MQTTVacuumClient(
+                self.host,
+                await self._maybe_await(load_mqtt_mapping(name, self._mapping_search_paths)),
+            )
+            for name in self._mqtt_mapping_names
         ]
 
-        # Auto-pin when only one candidate is loaded — no probe() required.
         if len(self._rest_candidates) == 1:
             self._rest = self._rest_candidates[0]
             self.via = &#34;REST&#34;
@@ -143,12 +158,14 @@ el.replaceWith(d);
             self._mqtt = self._mqtt_candidates[0]
             if self.via == &#34;NONE&#34;:
                 self.via = &#34;MQTT&#34;
+        self._mappings_loaded = True
 
     # ------------------------------------------------------------------
     # Context manager
     # ------------------------------------------------------------------
 
     async def __aenter__(self) -&gt; VacuumClient:
+        await self._ensure_mappings_loaded()
         return self
 
     async def __aexit__(self, *_: Any) -&gt; None:
@@ -156,6 +173,7 @@ el.replaceWith(d);
 
     async def close(self) -&gt; None:
         &#34;&#34;&#34;Stop monitoring and close all underlying connections.&#34;&#34;&#34;
+        await self._ensure_mappings_loaded()
         await self.stop_monitoring()
         for client in self._rest_candidates:
             await client.close()
@@ -216,6 +234,7 @@ el.replaceWith(d);
             :class:`ProbeResult` with the ``id`` of each selected mapping, or
             ``None`` for a transport where no mapping succeeded.
         &#34;&#34;&#34;
+        await self._ensure_mappings_loaded()
         rest_id: Optional[str] = None
         mqtt_id: Optional[str] = None
 
@@ -278,7 +297,7 @@ el.replaceWith(d);
 
         Must be called before :meth:`start_monitoring`.
         &#34;&#34;&#34;
-        if not self._mqtt_candidates:
+        if not (self._mqtt_mapping_names or self._mqtt_candidates):
             raise SharklocalError(
                 &#34;An MQTT mapping is required for real-time monitoring&#34;
             )
@@ -292,6 +311,7 @@ el.replaceWith(d);
         determine the active mapping. Safe to call repeatedly; a second call
         while already running is a no-op.
         &#34;&#34;&#34;
+        await self._ensure_mappings_loaded()
         if not self._mqtt_candidates:
             raise SharklocalError(&#34;An MQTT mapping is required for monitoring&#34;)
         if self._mqtt is None:
@@ -386,6 +406,7 @@ el.replaceWith(d);
         The ``ConnectError`` from the last exhausted candidate is re-raised when
         no transport can complete the action.
         &#34;&#34;&#34;
+        await self._ensure_mappings_loaded()
         rest_options: List[RESTVacuumClient] = (
             [self._rest] if self._rest is not None else self._rest_candidates
         )
@@ -419,7 +440,12 @@ el.replaceWith(d);
             raise last_connect_error
         raise ActionNotSupportedError(  # pragma: no cover
             f&#34;No configured transport could execute action &#39;{action}&#39;&#34;  # pragma: no cover
-        )  # pragma: no cover</code></pre>
+        )  # pragma: no cover
+    @staticmethod
+    async def _maybe_await(value: Any) -&gt; Any:
+        if inspect.isawaitable(value):
+            return await value
+        return value</code></pre>
 </details>
 <div class="desc"><p>Unified vacuum client with automatic transport selection.</p>
 <p>REST is preferred when both transports support an action. MQTT is used as a
@@ -502,6 +528,7 @@ def active_rest_mapping(self) -&gt; Optional[str]:
 </summary>
 <pre><code class="python">async def close(self) -&gt; None:
     &#34;&#34;&#34;Stop monitoring and close all underlying connections.&#34;&#34;&#34;
+    await self._ensure_mappings_loaded()
     await self.stop_monitoring()
     for client in self._rest_candidates:
         await client.close()</code></pre>
@@ -608,7 +635,7 @@ def active_rest_mapping(self) -&gt; Optional[str]:
 
     Must be called before :meth:`start_monitoring`.
     &#34;&#34;&#34;
-    if not self._mqtt_candidates:
+    if not (self._mqtt_mapping_names or self._mqtt_candidates):
         raise SharklocalError(
             &#34;An MQTT mapping is required for real-time monitoring&#34;
         )
@@ -643,6 +670,7 @@ Both synchronous and <code>async</code> callables are accepted.</p>
         :class:`ProbeResult` with the ``id`` of each selected mapping, or
         ``None`` for a transport where no mapping succeeded.
     &#34;&#34;&#34;
+    await self._ensure_mappings_loaded()
     rest_id: Optional[str] = None
     mqtt_id: Optional[str] = None
 
@@ -736,6 +764,7 @@ calling probe.</p>
     determine the active mapping. Safe to call repeatedly; a second call
     while already running is a no-op.
     &#34;&#34;&#34;
+    await self._ensure_mappings_loaded()
     if not self._mqtt_candidates:
         raise SharklocalError(&#34;An MQTT mapping is required for monitoring&#34;)
     if self._mqtt is None:

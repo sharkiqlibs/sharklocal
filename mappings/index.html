@@ -53,54 +53,54 @@ el.replaceWith(d);
 <h2 class="section-title" id="header-functions">Functions</h2>
 <dl>
 <dt id="sharklocal.mappings.list_mqtt_mappings"><code class="name flex">
-<span>def <span class="ident">list_mqtt_mappings</span></span>(<span>search_paths: Optional[List[Union[str, Path]]] = None) ‑> List[str]</span>
+<span>async def <span class="ident">list_mqtt_mappings</span></span>(<span>search_paths: Optional[List[Union[str, Path]]] = None) ‑> List[str]</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def list_mqtt_mappings(
+<pre><code class="python">async def list_mqtt_mappings(
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -&gt; List[str]:
     &#34;&#34;&#34;Return names of all available MQTT mappings.&#34;&#34;&#34;
     names: set[str] = set()
-    for directory in [_BUILTIN_MQTT_DIR, *[Path(p) for p in (search_paths or [])]]:
-        if directory.is_dir():
-            names.update(p.stem for p in directory.glob(&#34;*.yaml&#34;))
+    for directory in _search_dirs(_BUILTIN_MQTT_DIR, search_paths):
+        if await _is_dir(directory):
+            names.update(p.stem for p in await _glob_yaml(directory))
     return sorted(names)</code></pre>
 </details>
 <div class="desc"><p>Return names of all available MQTT mappings.</p></div>
 </dd>
 <dt id="sharklocal.mappings.list_rest_mappings"><code class="name flex">
-<span>def <span class="ident">list_rest_mappings</span></span>(<span>search_paths: Optional[List[Union[str, Path]]] = None) ‑> List[str]</span>
+<span>async def <span class="ident">list_rest_mappings</span></span>(<span>search_paths: Optional[List[Union[str, Path]]] = None) ‑> List[str]</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def list_rest_mappings(
+<pre><code class="python">async def list_rest_mappings(
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -&gt; List[str]:
     &#34;&#34;&#34;Return names of all available REST mappings.&#34;&#34;&#34;
     names: set[str] = set()
-    for directory in [_BUILTIN_REST_DIR, *[Path(p) for p in (search_paths or [])]]:
-        if directory.is_dir():
-            names.update(p.stem for p in directory.glob(&#34;*.yaml&#34;))
+    for directory in _search_dirs(_BUILTIN_REST_DIR, search_paths):
+        if await _is_dir(directory):
+            names.update(p.stem for p in await _glob_yaml(directory))
     return sorted(names)</code></pre>
 </details>
 <div class="desc"><p>Return names of all available REST mappings.</p></div>
 </dd>
 <dt id="sharklocal.mappings.load_mqtt_mapping"><code class="name flex">
-<span>def <span class="ident">load_mqtt_mapping</span></span>(<span>name: str, search_paths: Optional[List[Union[str, Path]]] = None) ‑> <a title="sharklocal.mappings.base.MQTTMappingConfig" href="base.html#sharklocal.mappings.base.MQTTMappingConfig">MQTTMappingConfig</a></span>
+<span>async def <span class="ident">load_mqtt_mapping</span></span>(<span>name: str, search_paths: Optional[List[Union[str, Path]]] = None) ‑> <a title="sharklocal.mappings.base.MQTTMappingConfig" href="base.html#sharklocal.mappings.base.MQTTMappingConfig">MQTTMappingConfig</a></span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def load_mqtt_mapping(
+<pre><code class="python">async def load_mqtt_mapping(
     name: str,
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -&gt; MQTTMappingConfig:
@@ -116,15 +116,14 @@ el.replaceWith(d);
     Raises:
         MappingNotFoundError: If no matching YAML file is found.
     &#34;&#34;&#34;
-    for directory in [_BUILTIN_MQTT_DIR, *[Path(p) for p in (search_paths or [])]]:
+    for directory in _search_dirs(_BUILTIN_MQTT_DIR, search_paths):
         candidate = directory / f&#34;{name}.yaml&#34;
-        if candidate.is_file():
-            with open(candidate) as f:
-                data = yaml.safe_load(f)
+        if await _is_file(candidate):
+            data = await _load_yaml(candidate)
             return MQTTMappingConfig.from_dict(data)
     raise MappingNotFoundError(
         f&#34;MQTT mapping &#39;{name}&#39; not found. &#34;
-        f&#34;Available built-in mappings: {list_mqtt_mappings()}&#34;
+        f&#34;Available built-in mappings: {await list_mqtt_mappings()}&#34;
     )</code></pre>
 </details>
 <div class="desc"><p>Load an MQTT mapping by name.</p>
@@ -144,14 +143,14 @@ paths provided in <em>search_paths</em>.</p>
 </dl></div>
 </dd>
 <dt id="sharklocal.mappings.load_rest_mapping"><code class="name flex">
-<span>def <span class="ident">load_rest_mapping</span></span>(<span>name: str, search_paths: Optional[List[Union[str, Path]]] = None) ‑> <a title="sharklocal.mappings.base.RESTMappingConfig" href="base.html#sharklocal.mappings.base.RESTMappingConfig">RESTMappingConfig</a></span>
+<span>async def <span class="ident">load_rest_mapping</span></span>(<span>name: str, search_paths: Optional[List[Union[str, Path]]] = None) ‑> <a title="sharklocal.mappings.base.RESTMappingConfig" href="base.html#sharklocal.mappings.base.RESTMappingConfig">RESTMappingConfig</a></span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def load_rest_mapping(
+<pre><code class="python">async def load_rest_mapping(
     name: str,
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -&gt; RESTMappingConfig:
@@ -167,15 +166,14 @@ paths provided in <em>search_paths</em>.</p>
     Raises:
         MappingNotFoundError: If no matching YAML file is found.
     &#34;&#34;&#34;
-    for directory in [_BUILTIN_REST_DIR, *[Path(p) for p in (search_paths or [])]]:
+    for directory in _search_dirs(_BUILTIN_REST_DIR, search_paths):
         candidate = directory / f&#34;{name}.yaml&#34;
-        if candidate.is_file():
-            with open(candidate) as f:
-                data = yaml.safe_load(f)
+        if await _is_file(candidate):
+            data = await _load_yaml(candidate)
             return RESTMappingConfig.from_dict(data)
     raise MappingNotFoundError(
         f&#34;REST mapping &#39;{name}&#39; not found. &#34;
-        f&#34;Available built-in mappings: {list_rest_mappings()}&#34;
+        f&#34;Available built-in mappings: {await list_rest_mappings()}&#34;
     )</code></pre>
 </details>
 <div class="desc"><p>Load a REST mapping by name.</p>

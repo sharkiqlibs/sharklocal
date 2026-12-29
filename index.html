@@ -54,7 +54,7 @@ async with VacuumClient(
 <p>Direct transport access::</p>
 <pre><code>from sharklocal import RESTVacuumClient, load_rest_mapping
 
-mapping = load_rest_mapping("sharkiq_v1")
+mapping = await load_rest_mapping("sharkiq_v1")
 client = RESTVacuumClient("192.168.1.100", mapping)
 status = await client.call("get_status")
 await client.close()
@@ -99,54 +99,54 @@ await client.close()
 <h2 class="section-title" id="header-functions">Functions</h2>
 <dl>
 <dt id="sharklocal.list_mqtt_mappings"><code class="name flex">
-<span>def <span class="ident">list_mqtt_mappings</span></span>(<span>search_paths: Optional[List[Union[str, Path]]] = None) ‑> List[str]</span>
+<span>async def <span class="ident">list_mqtt_mappings</span></span>(<span>search_paths: Optional[List[Union[str, Path]]] = None) ‑> List[str]</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def list_mqtt_mappings(
+<pre><code class="python">async def list_mqtt_mappings(
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -&gt; List[str]:
     &#34;&#34;&#34;Return names of all available MQTT mappings.&#34;&#34;&#34;
     names: set[str] = set()
-    for directory in [_BUILTIN_MQTT_DIR, *[Path(p) for p in (search_paths or [])]]:
-        if directory.is_dir():
-            names.update(p.stem for p in directory.glob(&#34;*.yaml&#34;))
+    for directory in _search_dirs(_BUILTIN_MQTT_DIR, search_paths):
+        if await _is_dir(directory):
+            names.update(p.stem for p in await _glob_yaml(directory))
     return sorted(names)</code></pre>
 </details>
 <div class="desc"><p>Return names of all available MQTT mappings.</p></div>
 </dd>
 <dt id="sharklocal.list_rest_mappings"><code class="name flex">
-<span>def <span class="ident">list_rest_mappings</span></span>(<span>search_paths: Optional[List[Union[str, Path]]] = None) ‑> List[str]</span>
+<span>async def <span class="ident">list_rest_mappings</span></span>(<span>search_paths: Optional[List[Union[str, Path]]] = None) ‑> List[str]</span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def list_rest_mappings(
+<pre><code class="python">async def list_rest_mappings(
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -&gt; List[str]:
     &#34;&#34;&#34;Return names of all available REST mappings.&#34;&#34;&#34;
     names: set[str] = set()
-    for directory in [_BUILTIN_REST_DIR, *[Path(p) for p in (search_paths or [])]]:
-        if directory.is_dir():
-            names.update(p.stem for p in directory.glob(&#34;*.yaml&#34;))
+    for directory in _search_dirs(_BUILTIN_REST_DIR, search_paths):
+        if await _is_dir(directory):
+            names.update(p.stem for p in await _glob_yaml(directory))
     return sorted(names)</code></pre>
 </details>
 <div class="desc"><p>Return names of all available REST mappings.</p></div>
 </dd>
 <dt id="sharklocal.load_mqtt_mapping"><code class="name flex">
-<span>def <span class="ident">load_mqtt_mapping</span></span>(<span>name: str, search_paths: Optional[List[Union[str, Path]]] = None) ‑> <a title="sharklocal.mappings.base.MQTTMappingConfig" href="mappings/base.html#sharklocal.mappings.base.MQTTMappingConfig">MQTTMappingConfig</a></span>
+<span>async def <span class="ident">load_mqtt_mapping</span></span>(<span>name: str, search_paths: Optional[List[Union[str, Path]]] = None) ‑> <a title="sharklocal.mappings.base.MQTTMappingConfig" href="mappings/base.html#sharklocal.mappings.base.MQTTMappingConfig">MQTTMappingConfig</a></span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def load_mqtt_mapping(
+<pre><code class="python">async def load_mqtt_mapping(
     name: str,
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -&gt; MQTTMappingConfig:
@@ -162,15 +162,14 @@ await client.close()
     Raises:
         MappingNotFoundError: If no matching YAML file is found.
     &#34;&#34;&#34;
-    for directory in [_BUILTIN_MQTT_DIR, *[Path(p) for p in (search_paths or [])]]:
+    for directory in _search_dirs(_BUILTIN_MQTT_DIR, search_paths):
         candidate = directory / f&#34;{name}.yaml&#34;
-        if candidate.is_file():
-            with open(candidate) as f:
-                data = yaml.safe_load(f)
+        if await _is_file(candidate):
+            data = await _load_yaml(candidate)
             return MQTTMappingConfig.from_dict(data)
     raise MappingNotFoundError(
         f&#34;MQTT mapping &#39;{name}&#39; not found. &#34;
-        f&#34;Available built-in mappings: {list_mqtt_mappings()}&#34;
+        f&#34;Available built-in mappings: {await list_mqtt_mappings()}&#34;
     )</code></pre>
 </details>
 <div class="desc"><p>Load an MQTT mapping by name.</p>
@@ -190,14 +189,14 @@ paths provided in <em>search_paths</em>.</p>
 </dl></div>
 </dd>
 <dt id="sharklocal.load_rest_mapping"><code class="name flex">
-<span>def <span class="ident">load_rest_mapping</span></span>(<span>name: str, search_paths: Optional[List[Union[str, Path]]] = None) ‑> <a title="sharklocal.mappings.base.RESTMappingConfig" href="mappings/base.html#sharklocal.mappings.base.RESTMappingConfig">RESTMappingConfig</a></span>
+<span>async def <span class="ident">load_rest_mapping</span></span>(<span>name: str, search_paths: Optional[List[Union[str, Path]]] = None) ‑> <a title="sharklocal.mappings.base.RESTMappingConfig" href="mappings/base.html#sharklocal.mappings.base.RESTMappingConfig">RESTMappingConfig</a></span>
 </code></dt>
 <dd>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def load_rest_mapping(
+<pre><code class="python">async def load_rest_mapping(
     name: str,
     search_paths: Optional[List[Union[str, Path]]] = None,
 ) -&gt; RESTMappingConfig:
@@ -213,15 +212,14 @@ paths provided in <em>search_paths</em>.</p>
     Raises:
         MappingNotFoundError: If no matching YAML file is found.
     &#34;&#34;&#34;
-    for directory in [_BUILTIN_REST_DIR, *[Path(p) for p in (search_paths or [])]]:
+    for directory in _search_dirs(_BUILTIN_REST_DIR, search_paths):
         candidate = directory / f&#34;{name}.yaml&#34;
-        if candidate.is_file():
-            with open(candidate) as f:
-                data = yaml.safe_load(f)
+        if await _is_file(candidate):
+            data = await _load_yaml(candidate)
             return RESTMappingConfig.from_dict(data)
     raise MappingNotFoundError(
         f&#34;REST mapping &#39;{name}&#39; not found. &#34;
-        f&#34;Available built-in mappings: {list_rest_mappings()}&#34;
+        f&#34;Available built-in mappings: {await list_rest_mappings()}&#34;
     )</code></pre>
 </details>
 <div class="desc"><p>Load a REST mapping by name.</p>
@@ -545,7 +543,7 @@ class DeviceInfo:
                         status = self._decode_status(bytes(message.payload))
                     except (DecoderError, CommandError):
                         continue  # Skip malformed messages silently
-                    if asyncio.iscoroutinefunction(callback):
+                    if inspect.iscoroutinefunction(callback):
                         await callback(status)
                     else:
                         callback(status)
@@ -678,7 +676,7 @@ class DeviceInfo:
                     status = self._decode_status(bytes(message.payload))
                 except (DecoderError, CommandError):
                     continue  # Skip malformed messages silently
-                if asyncio.iscoroutinefunction(callback):
+                if inspect.iscoroutinefunction(callback):
                     await callback(status)
                 else:
                     callback(status)
@@ -867,15 +865,16 @@ def is_connected(self) -&gt; bool:
         if self.mapping.transport == &#34;http&#34;:
             return aiohttp.TCPConnector()
         if not self.mapping.verify_ssl:
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-            return aiohttp.TCPConnector(ssl=ctx)
+            return aiohttp.TCPConnector(ssl=False)
         return aiohttp.TCPConnector()
 
     async def _get_session(self) -&gt; aiohttp.ClientSession:
         if self._session is None or self._session.closed:
-            self._session = aiohttp.ClientSession(connector=self._make_connector())
+            timeout = aiohttp.ClientTimeout(total=3, connect=2)
+            self._session = aiohttp.ClientSession(
+                connector=self._make_connector(),
+                timeout=timeout,
+            )
         return self._session
 
     async def close(self) -&gt; None:
@@ -930,6 +929,10 @@ def is_connected(self) -&gt; bool:
         except aiohttp.ClientConnectorError as exc:
             raise ConnectError(
                 f&#34;Cannot connect to vacuum at {self.host}:{self.mapping.port}&#34;
+            ) from exc
+        except (TimeoutError, aiohttp.ServerTimeoutError) as exc:
+            raise ConnectError(
+                f&#34;REST request to {spec.path} timed out for {self.host}:{self.mapping.port}&#34;
             ) from exc
         except aiohttp.ClientResponseError as exc:
             raise CommandError(
@@ -1081,6 +1084,10 @@ def base_url(self) -&gt; str:
         raise ConnectError(
             f&#34;Cannot connect to vacuum at {self.host}:{self.mapping.port}&#34;
         ) from exc
+    except (TimeoutError, aiohttp.ServerTimeoutError) as exc:
+        raise ConnectError(
+            f&#34;REST request to {spec.path} timed out for {self.host}:{self.mapping.port}&#34;
+        ) from exc
     except aiohttp.ClientResponseError as exc:
         raise CommandError(
             f&#34;REST request to {spec.path} failed with HTTP {exc.status}&#34;
@@ -1226,7 +1233,7 @@ fire-and-forget command actions.</p>
         mapping_search_paths: Optional[List[Union[str, Path]]] = None,
     ) -&gt; None:
         self.host = host
-        paths = mapping_search_paths or []
+        self._mapping_search_paths = mapping_search_paths or []
 
         # Active (pinned) transport clients. Set immediately when a single
         # mapping is provided; set by probe() when multiple are configured.
@@ -1235,6 +1242,7 @@ fire-and-forget command actions.</p>
         self._status_callback: Optional[Callable[[VacuumStatus], None]] = None
         self._monitor_stop: Optional[asyncio.Event] = None
         self._monitor_task: Optional[asyncio.Task] = None
+        self._mappings_loaded = False
 
         # Primary transport in use. &#34;REST&#34; when REST is pinned and reachable,
         # &#34;MQTT&#34; when only MQTT is available, &#34;NONE&#34; until probe() confirms a
@@ -1246,16 +1254,30 @@ fire-and-forget command actions.</p>
                 return []
             return [val] if isinstance(val, str) else list(val)
 
-        self._rest_candidates: List[RESTVacuumClient] = [
-            RESTVacuumClient(host, load_rest_mapping(name, paths))
-            for name in _to_list(rest_mappings)
+        self._rest_mapping_names = _to_list(rest_mappings)
+        self._mqtt_mapping_names = _to_list(mqtt_mappings)
+        self._rest_candidates: List[RESTVacuumClient] = []
+        self._mqtt_candidates: List[MQTTVacuumClient] = []
+
+    async def _ensure_mappings_loaded(self) -&gt; None:
+        if self._mappings_loaded:
+            return
+
+        self._rest_candidates = [
+            RESTVacuumClient(
+                self.host,
+                await self._maybe_await(load_rest_mapping(name, self._mapping_search_paths)),
+            )
+            for name in self._rest_mapping_names
         ]
-        self._mqtt_candidates: List[MQTTVacuumClient] = [
-            MQTTVacuumClient(host, load_mqtt_mapping(name, paths))
-            for name in _to_list(mqtt_mappings)
+        self._mqtt_candidates = [
+            MQTTVacuumClient(
+                self.host,
+                await self._maybe_await(load_mqtt_mapping(name, self._mapping_search_paths)),
+            )
+            for name in self._mqtt_mapping_names
         ]
 
-        # Auto-pin when only one candidate is loaded — no probe() required.
         if len(self._rest_candidates) == 1:
             self._rest = self._rest_candidates[0]
             self.via = &#34;REST&#34;
@@ -1263,12 +1285,14 @@ fire-and-forget command actions.</p>
             self._mqtt = self._mqtt_candidates[0]
             if self.via == &#34;NONE&#34;:
                 self.via = &#34;MQTT&#34;
+        self._mappings_loaded = True
 
     # ------------------------------------------------------------------
     # Context manager
     # ------------------------------------------------------------------
 
     async def __aenter__(self) -&gt; VacuumClient:
+        await self._ensure_mappings_loaded()
         return self
 
     async def __aexit__(self, *_: Any) -&gt; None:
@@ -1276,6 +1300,7 @@ fire-and-forget command actions.</p>
 
     async def close(self) -&gt; None:
         &#34;&#34;&#34;Stop monitoring and close all underlying connections.&#34;&#34;&#34;
+        await self._ensure_mappings_loaded()
         await self.stop_monitoring()
         for client in self._rest_candidates:
             await client.close()
@@ -1336,6 +1361,7 @@ fire-and-forget command actions.</p>
             :class:`ProbeResult` with the ``id`` of each selected mapping, or
             ``None`` for a transport where no mapping succeeded.
         &#34;&#34;&#34;
+        await self._ensure_mappings_loaded()
         rest_id: Optional[str] = None
         mqtt_id: Optional[str] = None
 
@@ -1398,7 +1424,7 @@ fire-and-forget command actions.</p>
 
         Must be called before :meth:`start_monitoring`.
         &#34;&#34;&#34;
-        if not self._mqtt_candidates:
+        if not (self._mqtt_mapping_names or self._mqtt_candidates):
             raise SharklocalError(
                 &#34;An MQTT mapping is required for real-time monitoring&#34;
             )
@@ -1412,6 +1438,7 @@ fire-and-forget command actions.</p>
         determine the active mapping. Safe to call repeatedly; a second call
         while already running is a no-op.
         &#34;&#34;&#34;
+        await self._ensure_mappings_loaded()
         if not self._mqtt_candidates:
             raise SharklocalError(&#34;An MQTT mapping is required for monitoring&#34;)
         if self._mqtt is None:
@@ -1506,6 +1533,7 @@ fire-and-forget command actions.</p>
         The ``ConnectError`` from the last exhausted candidate is re-raised when
         no transport can complete the action.
         &#34;&#34;&#34;
+        await self._ensure_mappings_loaded()
         rest_options: List[RESTVacuumClient] = (
             [self._rest] if self._rest is not None else self._rest_candidates
         )
@@ -1539,7 +1567,12 @@ fire-and-forget command actions.</p>
             raise last_connect_error
         raise ActionNotSupportedError(  # pragma: no cover
             f&#34;No configured transport could execute action &#39;{action}&#39;&#34;  # pragma: no cover
-        )  # pragma: no cover</code></pre>
+        )  # pragma: no cover
+    @staticmethod
+    async def _maybe_await(value: Any) -&gt; Any:
+        if inspect.isawaitable(value):
+            return await value
+        return value</code></pre>
 </details>
 <div class="desc"><p>Unified vacuum client with automatic transport selection.</p>
 <p>REST is preferred when both transports support an action. MQTT is used as a
@@ -1622,6 +1655,7 @@ def active_rest_mapping(self) -&gt; Optional[str]:
 </summary>
 <pre><code class="python">async def close(self) -&gt; None:
     &#34;&#34;&#34;Stop monitoring and close all underlying connections.&#34;&#34;&#34;
+    await self._ensure_mappings_loaded()
     await self.stop_monitoring()
     for client in self._rest_candidates:
         await client.close()</code></pre>
@@ -1728,7 +1762,7 @@ def active_rest_mapping(self) -&gt; Optional[str]:
 
     Must be called before :meth:`start_monitoring`.
     &#34;&#34;&#34;
-    if not self._mqtt_candidates:
+    if not (self._mqtt_mapping_names or self._mqtt_candidates):
         raise SharklocalError(
             &#34;An MQTT mapping is required for real-time monitoring&#34;
         )
@@ -1763,6 +1797,7 @@ Both synchronous and <code>async</code> callables are accepted.</p>
         :class:`ProbeResult` with the ``id`` of each selected mapping, or
         ``None`` for a transport where no mapping succeeded.
     &#34;&#34;&#34;
+    await self._ensure_mappings_loaded()
     rest_id: Optional[str] = None
     mqtt_id: Optional[str] = None
 
@@ -1856,6 +1891,7 @@ calling probe.</p>
     determine the active mapping. Safe to call repeatedly; a second call
     while already running is a no-op.
     &#34;&#34;&#34;
+    await self._ensure_mappings_loaded()
     if not self._mqtt_candidates:
         raise SharklocalError(&#34;An MQTT mapping is required for monitoring&#34;)
     if self._mqtt is None:
