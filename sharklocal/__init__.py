@@ -52,7 +52,7 @@ except ImportError:  # pragma: no cover
     from importlib_metadata import version, PackageNotFoundError  # pragma: no cover
 
 try:
-    __version__ = version("sharkiq")
+    __version__ = version("sharklocal")
 except PackageNotFoundError:
     # Package is not installed
     __version__ = "unknown"

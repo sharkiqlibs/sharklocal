@@ -1,5 +1,8 @@
 """Tests for sharklocal.models."""
 
+import importlib
+import importlib.metadata
+
 import pytest
 
 from sharklocal.models import (
@@ -9,6 +12,21 @@ from sharklocal.models import (
     VacuumMode,
     VacuumStatus,
 )
+
+
+def test_package_version_uses_sharklocal_distribution(monkeypatch):
+    requested_names = []
+
+    def mock_version(name):
+        requested_names.append(name)
+        return "0.2.2"
+
+    monkeypatch.setattr(importlib.metadata, "version", mock_version)
+    import sharklocal
+    importlib.reload(sharklocal)
+
+    assert requested_names == ["sharklocal"]
+    assert sharklocal.__version__ == "0.2.2"
 
 
 # ---------------------------------------------------------------------------
