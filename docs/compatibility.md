@@ -15,6 +15,7 @@ This compatibility is reported from users in the community and is not guaranteed
 
 | Model        | REST | MQTT | Details                                                 |
 | ------------ | :--: | :--: | ------------------------------------------------------- |
+| `AV2510SXUS` |  ❌  |  ✅  | [Details](/docs/compatibility/AV2510SXUS.md)            |
 | `AV251WAXUS` |  ❌  |  ✅  | [Details](/docs/compatibility/AV251WAXUS.md)            |
 | `RV1001AEC`  |  ❌  |  ❌  | [Details](/docs/compatibility/RV1001AEC.md)             |
 | `RV1100ARUS` |  ❌  |  ✅  | [Details](/docs/compatibility/RV1100ARUS_AV1110ARUS.md) |
