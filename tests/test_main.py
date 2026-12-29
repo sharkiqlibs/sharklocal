@@ -428,9 +428,10 @@ def test_main_probe_dispatch():
 
 
 def test_configure_windows_event_loop_policy():
+    policy_cls = MagicMock(name="WindowsSelectorEventLoopPolicy")
     with patch("sharklocal.__main__.sys.platform", "win32"), \
          patch("sharklocal.__main__.asyncio.set_event_loop_policy") as set_policy, \
-         patch("sharklocal.__main__.asyncio.WindowsSelectorEventLoopPolicy", create=True) as policy_cls:
+         patch.dict("sharklocal.__main__.asyncio.__dict__", {"WindowsSelectorEventLoopPolicy": policy_cls}):
         configure_windows_event_loop()
     policy_cls.assert_called_once_with()
     set_policy.assert_called_once_with(policy_cls.return_value)

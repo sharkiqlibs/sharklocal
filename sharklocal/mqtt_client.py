@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import inspect
 from typing import Any, Callable, Dict, Optional
 
 from .exceptions import ActionNotSupportedError, CommandError, ConnectError, DecoderError
@@ -215,7 +216,7 @@ class MQTTVacuumClient:
                         status = self._decode_status(bytes(message.payload))
                     except (DecoderError, CommandError):
                         continue  # Skip malformed messages silently
-                    if asyncio.iscoroutinefunction(callback):
+                    if inspect.iscoroutinefunction(callback):
                         await callback(status)
                     else:
                         callback(status)
