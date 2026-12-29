@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ssl
 from typing import Any, Dict
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -94,6 +93,18 @@ async def test_make_connector_https_no_ssl_verify(rest_mapping):
     connector = client._make_connector()
     assert isinstance(connector, aiohttp.TCPConnector)
     await connector.close()
+
+
+def test_make_connector_https_no_ssl_verify_uses_ssl_false(rest_mapping):
+    rest_mapping.transport = "https"
+    rest_mapping.verify_ssl = False
+    client = RESTVacuumClient("host", rest_mapping)
+    with patch("sharklocal.rest_client.aiohttp.TCPConnector") as mock_connector:
+        sentinel = object()
+        mock_connector.return_value = sentinel
+        connector = client._make_connector()
+    assert connector is sentinel
+    mock_connector.assert_called_once_with(ssl=False)
 
 
 async def test_make_connector_https_with_ssl_verify(rest_mapping):

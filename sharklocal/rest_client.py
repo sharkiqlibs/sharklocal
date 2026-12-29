@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ssl
 from typing import Any, Dict, List, Optional
 
 import aiohttp
@@ -38,10 +37,7 @@ class RESTVacuumClient:
         if self.mapping.transport == "http":
             return aiohttp.TCPConnector()
         if not self.mapping.verify_ssl:
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-            return aiohttp.TCPConnector(ssl=ctx)
+            return aiohttp.TCPConnector(ssl=False)
         return aiohttp.TCPConnector()
 
     async def _get_session(self) -> aiohttp.ClientSession:
