@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import inspect
 from typing import Any, Callable, Dict, Optional
 
 from .exceptions import ActionNotSupportedError, CommandError, ConnectError, DecoderError
@@ -50,6 +51,12 @@ def _decode_sharkiq_protobuf_v1(
       * Field 8 — ``battery_percent`` (0–100)
     """
     raw = protobuf.decode_raw(payload)
+    mode_int = raw.get(4, 0)
+    mode_str = modes.get(mode_int, "unknown")
+    try:
+        mode = VacuumMode(mode_str)
+    except ValueError:
+        mode = VacuumMode.UNKNOWN
 
     battery_info = raw.get(9, {})
     battery_percent: Optional[int] = None
@@ -59,17 +66,16 @@ def _decode_sharkiq_protobuf_v1(
         charging_state = battery_info.get(1, 0)
         charging = charging_state == 3  # ChargingState.CHARGING_ON_DOCK
 
-    # The vacuum can report a transient returning mode while already charging.
-    # Charging on the dock is the authoritative normalized state.
-    if charging:
+    # Some models persist ChargingState.CHARGING_ON_DOCK while field 4
+    # explicitly reports cleaning or returning to dock. For those states,
+    # field 4 is the authoritative operating mode and a stale charging
+    # indicator must not normalize the result to docked.
+    active_modes = {6, 7}
+    if mode_int in active_modes and charging is True:
+        charging = False
+    elif charging:
+        # Preserve the existing normalization for dock/docking models.
         mode = VacuumMode.DOCKED
-    else:
-        mode_int = raw.get(4, 0)
-        mode_str = modes.get(mode_int, "unknown")
-        try:
-            mode = VacuumMode(mode_str)
-        except ValueError:
-            mode = VacuumMode.UNKNOWN
 
     return VacuumStatus(
         mode=mode,
@@ -210,7 +216,7 @@ class MQTTVacuumClient:
                         status = self._decode_status(bytes(message.payload))
                     except (DecoderError, CommandError):
                         continue  # Skip malformed messages silently
-                    if asyncio.iscoroutinefunction(callback):
+                    if inspect.iscoroutinefunction(callback):
                         await callback(status)
                     else:
                         callback(status)

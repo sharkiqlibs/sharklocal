@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import os
-from unittest.mock import AsyncMock, MagicMock, patch, mock_open
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from sharklocal.__main__ import (
+    configure_windows_event_loop,
     generate_markdown_report,
     main,
     print_status,
@@ -344,34 +345,34 @@ def test_setup_argparse():
     assert args.transport == "mqtt"
 
 
-def test_save_report_custom_filename():
+@pytest.mark.asyncio
+async def test_save_report_custom_filename():
     """Test saving report to a custom file."""
     results = {"model": "M1", "host": "1.2", "rest": {}, "mqtt": {}, "fw": None}
-    m = mock_open()
-    with patch("builtins.open", m):
-        save_report(results, "custom.md")
-    m.assert_called_once_with("custom.md", "w")
-    m().write.assert_called()
+    with patch("sharklocal.__main__._write_report", return_value=os.path.abspath("custom.md")) as mock_write:
+        await save_report(results, "custom.md")
+    mock_write.assert_called_once()
 
 
-def test_save_report_default_filename():
+@pytest.mark.asyncio
+async def test_save_report_default_filename():
     """Test saving report to default filename."""
     results = {"model": "M1", "host": "1.2", "rest": {}, "mqtt": {}, "fw": None}
-    m = mock_open()
-    with patch("builtins.open", m):
-        save_report(results, True)
-    m.assert_called_once_with("M1.md", "w")
+    with patch("sharklocal.__main__._write_report", return_value=os.path.abspath("M1.md")) as mock_write:
+        await save_report(results, True)
+    args, _ = mock_write.call_args
+    assert str(args[0]).endswith("M1.md")
 
 
-def test_save_report_unknown_model():
+@pytest.mark.asyncio
+async def test_save_report_unknown_model():
     """Test saving report when model is unknown."""
     results = {"model": None, "host": "1.2", "rest": {}, "mqtt": {}, "fw": None}
-    m = mock_open()
-    with patch("builtins.open", m):
-        save_report(results, True)
+    with patch("sharklocal.__main__._write_report", return_value=os.path.abspath("unknown.md")) as mock_write:
+        await save_report(results, True)
     # Check that it uses unknown_ prefix
-    args, _ = m.call_args
-    assert args[0].startswith("unknown_")
+    args, _ = mock_write.call_args
+    assert args[0].name.startswith("unknown_")
 
 
 @pytest.mark.asyncio
@@ -426,16 +427,26 @@ def test_main_probe_dispatch():
         mock_run.assert_called_once_with("1.2.3.4")
 
 
+def test_configure_windows_event_loop_policy():
+    policy_cls = MagicMock(name="WindowsSelectorEventLoopPolicy")
+    with patch("sharklocal.__main__.sys.platform", "win32"), \
+         patch("sharklocal.__main__.asyncio.set_event_loop_policy") as set_policy, \
+         patch.dict("sharklocal.__main__.asyncio.__dict__", {"WindowsSelectorEventLoopPolicy": policy_cls}):
+        configure_windows_event_loop()
+    policy_cls.assert_called_once_with()
+    set_policy.assert_called_once_with(policy_cls.return_value)
+
+
 def test_main_save_report():
     """Test --save-report flag."""
     results = {"host": "1.2", "model": "M1", "rest": {}, "mqtt": {}, "fw": None}
     
     with patch("sys.argv", ["sharklocal", "1.2.3.4", "--save-report", "report.md"]), \
          patch("sharklocal.__main__.run_test_logic", new_callable=AsyncMock, return_value=results), \
-         patch("sharklocal.__main__.save_report") as mock_save:
+         patch("sharklocal.__main__.save_report", new_callable=AsyncMock) as mock_save:
         main()
         
-    mock_save.assert_called_once_with(results, "report.md")
+    mock_save.assert_awaited_once_with(results, "report.md")
 
 
 def test_main_monitor_dispatch():

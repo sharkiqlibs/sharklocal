@@ -125,17 +125,18 @@ def test_decode_sharkiq_mode_int(mode_int, expected_mode):
     assert result.mode == expected_mode
 
 
-def test_decode_sharkiq_charging_state_3_means_charging():
+def test_decode_sharkiq_cleaning_ignores_stale_charging_state():
     payload = _build_status_payload(6, 3, 80)
     result = _decode_sharkiq_protobuf_v1(payload, _MODES)
-    assert result.charging is True
+    assert result.mode == VacuumMode.CLEANING
+    assert result.charging is False
 
 
-def test_decode_sharkiq_charging_overrides_returning_mode():
+def test_decode_sharkiq_returning_ignores_stale_charging_state():
     payload = _build_status_payload(7, 3, 80)
     result = _decode_sharkiq_protobuf_v1(payload, _MODES)
-    assert result.mode == VacuumMode.DOCKED
-    assert result.charging is True
+    assert result.mode == VacuumMode.RETURNING_TO_DOCK
+    assert result.charging is False
 
 
 def test_decode_sharkiq_charging_state_0_not_charging():
@@ -348,9 +349,9 @@ async def test_request_status_returns_decoded_status(mqtt_mapping):
             result = await client.call("get_status")
 
     assert isinstance(result, VacuumStatus)
-    assert result.mode == VacuumMode.DOCKED
+    assert result.mode == VacuumMode.CLEANING
     assert result.battery_level == 80
-    assert result.charging is True
+    assert result.charging is False
 
 
 # ---------------------------------------------------------------------------
@@ -417,7 +418,7 @@ async def test_monitor_invokes_sync_callback(mqtt_mapping):
         await client.monitor(callback)
 
     assert len(received) == 1
-    assert received[0].mode == VacuumMode.DOCKED
+    assert received[0].mode == VacuumMode.CLEANING
 
 
 # ---------------------------------------------------------------------------

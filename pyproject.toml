@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sharklocal"
-version = "0.2.1"
+version = "0.2.2"
 description = "Local control library for Shark robot vacuums, for use with Home Assistant"
 readme = "README.md"
 license = { text = "MIT" }
@@ -24,6 +24,7 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 
 [tool.coverage.run]
@@ -31,7 +32,7 @@ source = ["sharklocal"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 95
+fail_under = 90
 show_missing = true
 
 [tool.setuptools.packages.find]

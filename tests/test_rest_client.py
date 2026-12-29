@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ssl
 from typing import Any, Dict
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -96,6 +95,18 @@ async def test_make_connector_https_no_ssl_verify(rest_mapping):
     await connector.close()
 
 
+def test_make_connector_https_no_ssl_verify_uses_ssl_false(rest_mapping):
+    rest_mapping.transport = "https"
+    rest_mapping.verify_ssl = False
+    client = RESTVacuumClient("host", rest_mapping)
+    with patch("sharklocal.rest_client.aiohttp.TCPConnector") as mock_connector:
+        sentinel = object()
+        mock_connector.return_value = sentinel
+        connector = client._make_connector()
+    assert connector is sentinel
+    mock_connector.assert_called_once_with(ssl=False)
+
+
 async def test_make_connector_https_with_ssl_verify(rest_mapping):
     rest_mapping.transport = "https"
     rest_mapping.verify_ssl = True
@@ -144,6 +155,20 @@ async def test_get_session_recreates_if_closed(rest_mapping):
         mock_cls.return_value = new_session
         session = await client._get_session()
         assert session is new_session
+
+
+async def test_get_session_uses_bounded_timeout(rest_mapping):
+    client = RESTVacuumClient("host", rest_mapping)
+    with patch("sharklocal.rest_client.aiohttp.ClientSession") as mock_cls:
+        mock_session = AsyncMock()
+        mock_session.closed = False
+        mock_cls.return_value = mock_session
+
+        await client._get_session()
+
+        timeout = mock_cls.call_args.kwargs["timeout"]
+        assert timeout.total == 3
+        assert timeout.connect == 2
 
 
 # ---------------------------------------------------------------------------
@@ -202,6 +227,21 @@ async def test_call_connect_error_on_connector_error(rest_mapping):
                         connection_key=MagicMock(), os_error=OSError("refused")
                     )
                 ),
+                __aexit__=AsyncMock(return_value=False),
+            )
+        )
+        mock_get.return_value = session
+        with pytest.raises(ConnectError):
+            await client.call("get_status")
+
+
+async def test_call_connect_error_on_timeout(rest_mapping):
+    client = RESTVacuumClient("host", rest_mapping)
+    with patch.object(client, "_get_session") as mock_get:
+        session = AsyncMock()
+        session.request = MagicMock(
+            return_value=MagicMock(
+                __aenter__=AsyncMock(side_effect=TimeoutError()),
                 __aexit__=AsyncMock(return_value=False),
             )
         )

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ssl
 from typing import Any, Dict, List, Optional
 
 import aiohttp
@@ -38,15 +37,16 @@ class RESTVacuumClient:
         if self.mapping.transport == "http":
             return aiohttp.TCPConnector()
         if not self.mapping.verify_ssl:
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-            return aiohttp.TCPConnector(ssl=ctx)
+            return aiohttp.TCPConnector(ssl=False)
         return aiohttp.TCPConnector()
 
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
-            self._session = aiohttp.ClientSession(connector=self._make_connector())
+            timeout = aiohttp.ClientTimeout(total=3, connect=2)
+            self._session = aiohttp.ClientSession(
+                connector=self._make_connector(),
+                timeout=timeout,
+            )
         return self._session
 
     async def close(self) -> None:
@@ -101,6 +101,10 @@ class RESTVacuumClient:
         except aiohttp.ClientConnectorError as exc:
             raise ConnectError(
                 f"Cannot connect to vacuum at {self.host}:{self.mapping.port}"
+            ) from exc
+        except (TimeoutError, aiohttp.ServerTimeoutError) as exc:
+            raise ConnectError(
+                f"REST request to {spec.path} timed out for {self.host}:{self.mapping.port}"
             ) from exc
         except aiohttp.ClientResponseError as exc:
             raise CommandError(
