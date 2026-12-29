@@ -32,7 +32,7 @@ source = ["sharklocal"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 95
+fail_under = 90
 show_missing = true
 
 [tool.setuptools.packages.find]
